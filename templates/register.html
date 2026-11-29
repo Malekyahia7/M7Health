@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Register - Diabetes Risk Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="{{ url_for('index') }}" class="navbar-brand" style="text-decoration:none;">
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+        <rect width="32" height="32" rx="8" fill="#0D9488"/>
+        <path d="M6 16h4l2-5 3 10 2-7 2 4h7" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="navbar-title">Diabetes Risk Predictor</span>
+    </a>
+  </div>
+</nav>
+
+<main class="auth-wrapper">
+  <div class="card auth-card">
+    <h1 class="auth-title">Create Account</h1>
+    <p class="auth-sub">Save and track your health assessments over time.</p>
+
+    {% if error %}
+    <div class="alert">{{ error }}</div>
+    {% endif %}
+
+    <form action="{{ url_for('register') }}" method="POST" class="auth-form">
+      <div class="auth-field">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" placeholder="Choose a username" required autofocus>
+      </div>
+      <div class="auth-field">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="At least 4 characters" required>
+      </div>
+      <div class="auth-field">
+        <label for="confirm_password">Confirm Password</label>
+        <input type="password" id="confirm_password" name="confirm_password" placeholder="Re-enter password" required>
+      </div>
+      <button type="submit" class="btn-analyze">Create Account</button>
+    </form>
+
+    <div class="auth-links">
+      <span>Already have an account? <a href="{{ url_for('login') }}">Sign In</a></span>
+      <a href="{{ url_for('index') }}" class="guest-link">Continue as Guest &rarr;</a>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <span class="footer-brand"><span class="footer-monogram">M7</span> M7 Group</span>
+</footer>
+
+</body>
+</html>

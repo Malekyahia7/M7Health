@@ -1,0 +1,25 @@
+{
+    "model_name": "Random Forest Classifier",
+    "test_accuracy": 0.98,
+    "cv_mean_accuracy": 0.98,
+    "feature_importances": {
+        "Glucose": 0.2509,
+        "BMI": 0.1671,
+        "Age": 0.1346,
+        "DiabetesPedigreeFunction": 0.1189,
+        "Insulin": 0.0958,
+        "BloodPressure": 0.0844,
+        "Pregnancies": 0.0789,
+        "SkinThickness": 0.0694
+    },
+    "feature_order": [
+        "Pregnancies",
+        "Glucose",
+        "BloodPressure",
+        "SkinThickness",
+        "Insulin",
+        "BMI",
+        "DiabetesPedigreeFunction",
+        "Age"
+    ]
+}

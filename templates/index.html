@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diabetes Risk Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- ========== NAVBAR ========== -->
+<nav class="navbar">
+  <div class="navbar-inner">
+    <div class="navbar-brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+        <rect width="32" height="32" rx="8" fill="#0D9488"/>
+        <path d="M6 16h4l2-5 3 10 2-7 2 4h7" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="navbar-title">Diabetes Risk Predictor</span>
+    </div>
+    <div class="navbar-links">
+      <a href="#assessment" class="nav-link {% if active_tab != 'history' %}active{% endif %}" onclick="event.preventDefault();switchTab('assessment',this)">Assessment</a>
+      <a href="#insights" class="nav-link" onclick="event.preventDefault();switchTab('insights',this)">Model Insights</a>
+      {% if session.get('username') %}
+      <a href="#history" class="nav-link {% if active_tab == 'history' %}active{% endif %}" onclick="event.preventDefault();switchTab('history',this)">My History</a>
+      {% endif %}
+    </div>
+    <div class="navbar-auth">
+      {% if session.get('username') %}
+        <span class="user-badge">{{ session['username'] }}</span>
+        <a href="{{ url_for('logout') }}" class="nav-auth-btn">Logout</a>
+      {% else %}
+        <a href="{{ url_for('login') }}" class="nav-auth-btn">Login</a>
+        <a href="{{ url_for('register') }}" class="nav-auth-btn nav-auth-primary">Register</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+<!-- ========== TAB 1: ASSESSMENT DASHBOARD ========== -->
+<div id="panel-assessment" class="tab-panel {% if active_tab != 'history' %}active{% endif %}">
+<main class="dashboard">
+
+  <!-- ===== LEFT COLUMN ===== -->
+  <div class="col-left">
+    <div class="card card-form">
+
+      <h1 class="form-title">Patient Health Assessment</h1>
+
+      <!-- Pill buttons -->
+      <div class="pills">
+        <button type="button" class="pill pill-green" onclick="loadHealthy()">Load Healthy Sample</button>
+        <button type="button" class="pill pill-red" onclick="loadHighRisk()">Load High-Risk Sample</button>
+        <button type="button" class="pill pill-outline" onclick="toggleBMI()">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M7 10h6M10 7v6"/></svg>
+          BMI Calculator
+        </button>
+      </div>
+
+      <!-- BMI calculator (hidden) -->
+      <div id="bmi-calc" class="bmi-panel hidden">
+        <div class="bmi-inner">
+          <div class="bmi-field">
+            <label>Height (cm)</label>
+            <input type="number" id="bmi-h" placeholder="170" step="0.1">
+          </div>
+          <div class="bmi-field">
+            <label>Weight (kg)</label>
+            <input type="number" id="bmi-w" placeholder="70" step="0.1">
+          </div>
+          <button type="button" class="pill pill-green" onclick="calcBMI()">Fill BMI</button>
+        </div>
+      </div>
+
+      {% if error %}
+      <div class="alert">{{ error }}</div>
+      {% endif %}
+
+      <!-- Form -->
+      <form action="/" method="POST">
+        <div class="fields-grid">
+          {% for feat in feature_order %}
+          {% set m = field_meta[feat] %}
+          <div class="field">
+            <span class="field-label">{{ m.label }}</span>
+            <div class="field-input-row">
+              <span class="field-icon">
+                {% if m.icon == 'baby' %}<svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="5" r="3"/><path d="M5 18v-3a5 5 0 0110 0v3"/></svg>
+                {% elif m.icon == 'droplet' %}<svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 2s-6 7-6 11a6 6 0 1012 0C16 9 10 2 10 2z"/></svg>
+                {% elif m.icon == 'heart' %}<svg viewBox="0 0 20 20" fill="currentColor"><path d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"/></svg>
+                {% elif m.icon == 'skin' %}<svg viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="3" width="14" height="14" rx="3"/></svg>
+                {% elif m.icon == 'syringe' %}<svg viewBox="0 0 20 20" fill="currentColor"><rect x="8" y="2" width="4" height="14" rx="1"/><rect x="6" y="6" width="8" height="2" rx="1"/><path d="M9 16h2v2H9z"/></svg>
+                {% elif m.icon == 'scale' %}<svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 5v5l3 3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+                {% elif m.icon == 'dna' %}<svg viewBox="0 0 20 20" fill="currentColor"><path d="M7 2v16M13 2v16M7 5h6M7 10h6M7 15h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+                {% elif m.icon == 'calendar' %}<svg viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="4" width="14" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 8h14" stroke="currentColor" stroke-width="2"/><path d="M7 2v4M13 2v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                {% endif %}
+              </span>
+              <input type="number" id="{{ feat }}" name="{{ feat }}"
+                     value="{{ form_values.get(feat, '') }}"
+                     placeholder="0" step="{{ m.step }}"
+                     min="{{ m.min }}" max="{{ m.max }}" required>
+              {% if feat == 'BMI' %}<span class="field-unit">kg/m&sup2;</span>
+              {% elif m.unit %}<span class="field-unit">{{ m.unit }}</span>{% endif %}
+            </div>
+            {% if m.hint %}<span class="field-hint">{{ m.hint }}</span>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+
+        <button type="submit" class="btn-analyze">Analyze Risk &rarr;</button>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- ===== RIGHT COLUMN ===== -->
+  <div class="col-right">
+
+    <!-- Prediction Result Card -->
+    <div class="card card-result">
+      <div class="result-header">
+        <h2 class="result-title">Prediction Result</h2>
+        {% if result %}
+        <span class="risk-tag" style="background:{{ result.risk_badge_bg }};color:{{ result.risk_badge_color }}">{{ result.risk_level | upper }}</span>
+        {% endif %}
+      </div>
+
+      {% if result %}
+      <!-- Gauge -->
+      <div class="gauge-area">
+        <svg class="gauge" viewBox="0 0 200 115">
+          <defs>
+            <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#10B981"/>
+              <stop offset="48%" stop-color="#F59E0B"/>
+              <stop offset="100%" stop-color="#EF4444"/>
+            </linearGradient>
+          </defs>
+          <path d="M15 100 A85 85 0 0 1 185 100" fill="none" stroke="url(#gaugeGrad)" stroke-width="16" stroke-linecap="round"/>
+          <text x="100" y="76" text-anchor="middle" font-size="9" font-weight="700" fill="{{ result.risk_color }}">{{ result.risk_level | upper }}</text>
+          <g id="gauge-needle" class="gauge-needle" style="transform-origin: 100px 100px; transform: rotate(-90deg);">
+            <polygon points="96,100 100,26 104,100" fill="#0F1E36" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round"/>
+          </g>
+          <circle cx="100" cy="100" r="6" fill="#0F1E36" stroke="#FFFFFF" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="result-big">
+        <span class="result-pct" style="color:{{ result.risk_color }}"><span id="result-pct-num">0.0</span>% &mdash; {{ result.risk_level }}</span>
+      </div>
+      <p class="result-summary">{{ result.summary }}</p>
+
+      {% else %}
+      <!-- Placeholder -->
+      <div class="gauge-area">
+        <svg class="gauge" viewBox="0 0 200 110">
+          <path d="M15 100 A85 85 0 0 1 185 100" fill="none" stroke="#E5E7EB" stroke-width="16" stroke-linecap="round"/>
+          <circle cx="100" cy="100" r="5" fill="#CBD5E1"/>
+        </svg>
+      </div>
+      <div class="result-big">
+        <span class="result-pct placeholder-color">--% &mdash; Awaiting Input</span>
+      </div>
+      <p class="result-summary placeholder-color">Enter patient values and click Analyze Risk to see the prediction.</p>
+      {% endif %}
+    </div>
+
+    <!-- Model Insights Card -->
+    <div class="card card-insights" id="insights-card">
+      <h2 class="insights-title">Random Forest Model Insights</h2>
+      <div class="metrics-pills">
+        <span class="mpill"><strong>{{ (model_info.test_accuracy * 100) | round(1) }}%</strong> Test Accuracy</span>
+        <span class="mpill"><strong>{{ (model_info.cv_mean_accuracy * 100) | round(1) }}%</strong> 5-Fold CV</span>
+      </div>
+      <div class="imp-bars">
+        {% set feat_labels = {'Glucose':'Glucose','BMI':'BMI','Age':'Age','DiabetesPedigreeFunction':'Diabetes Pedigree','Insulin':'Insulin','BloodPressure':'Blood Pressure','Pregnancies':'Pregnancies','SkinThickness':'Skin Thickness'} %}
+        {% set top_val = model_info.feature_importances.values() | list | first %}
+        {% for feat, imp in model_info.feature_importances.items() %}
+        {% if loop.index <= 4 %}
+        <div class="imp-row">
+          <span class="imp-label">{{ feat_labels.get(feat, feat) }}</span>
+          <div class="imp-track"><div class="imp-fill" style="width:{{ (imp / top_val * 100) | round(1) }}%"></div></div>
+          <span class="imp-val">{{ (imp * 100) | round(1) }}%</span>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+
+  </div>
+</main>
+</div>
+
+<!-- ========== TAB 2: MODEL PERFORMANCE & INSIGHTS ========== -->
+<div id="panel-insights" class="tab-panel">
+  <section class="insights-page">
+    <div class="insights-header">
+      <h1 class="form-title" style="margin-bottom:4px;">Model Performance &amp; Insights</h1>
+      <p class="card-sub" style="margin-bottom:20px;">Evaluation metrics, feature importance ranking, and test-set confusion matrix.</p>
+    </div>
+
+    <!-- 4 Summary Stat Cards -->
+    <div class="stat-grid">
+      <div class="card stat-card">
+        <span class="stat-label">Model</span>
+        <span class="stat-val stat-val-sm">{{ model_info.model_name }}</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Test Accuracy</span>
+        <span class="stat-val stat-teal">{{ (model_info.test_accuracy * 100) | round(1) }}%</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">5-Fold CV Accuracy</span>
+        <span class="stat-val stat-teal">{{ (model_info.cv_mean_accuracy * 100) | round(1) }}%</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Dataset &amp; Ensemble</span>
+        <span class="stat-val stat-val-sm">2,000 Records / 100 Trees</span>
+      </div>
+    </div>
+
+    <!-- 2-Column Breakdown: All 8 Features + Confusion Matrix -->
+    <div class="insights-grid">
+      <div class="card">
+        <h2 class="insights-title">All Feature Importances (8 Features)</h2>
+        <div class="imp-bars" style="margin-top:14px;">
+          {% set all_labels = {'Glucose':'Glucose','BMI':'BMI','Age':'Age','DiabetesPedigreeFunction':'Diabetes Pedigree','Insulin':'Insulin','BloodPressure':'Blood Pressure','Pregnancies':'Pregnancies','SkinThickness':'Skin Thickness'} %}
+          {% set max_imp = model_info.feature_importances.values() | list | first %}
+          {% for feat, imp in model_info.feature_importances.items() %}
+          <div class="imp-row">
+            <span class="imp-label">{{ all_labels.get(feat, feat) }}</span>
+            <div class="imp-track"><div class="imp-fill" style="width:{{ (imp / max_imp * 100) | round(1) }}%"></div></div>
+            <span class="imp-val">{{ (imp * 100) | round(1) }}%</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cm-header">
+          <h2 class="insights-title" style="margin-bottom:0;">Confusion Matrix (Test Set)</h2>
+          <span class="cm-badge">392 / 400 Correct</span>
+        </div>
+        <p class="card-sub" style="margin-top:4px;margin-bottom:16px;">20% hold-out test split (400 patient records)</p>
+        <div class="cm-grid">
+          <div class="cm-cell cm-good">
+            <span class="cm-num">251</span>
+            <span class="cm-lbl">True Negatives</span>
+            <span class="cm-sub">Predicted No, Actual No</span>
+          </div>
+          <div class="cm-cell cm-warn">
+            <span class="cm-num">2</span>
+            <span class="cm-lbl">False Positives</span>
+            <span class="cm-sub">Predicted Yes, Actual No</span>
+          </div>
+          <div class="cm-cell cm-warn">
+            <span class="cm-num">6</span>
+            <span class="cm-lbl">False Negatives</span>
+            <span class="cm-sub">Predicted No, Actual Yes</span>
+          </div>
+          <div class="cm-cell cm-good">
+            <span class="cm-num">141</span>
+            <span class="cm-lbl">True Positives</span>
+            <span class="cm-sub">Predicted Yes, Actual Yes</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+{% if session.get('username') %}
+<!-- ========== TAB 3: MY HISTORY ========== -->
+<div id="panel-history" class="tab-panel {% if active_tab == 'history' %}active{% endif %}">
+  <section class="insights-page">
+    <div class="card">
+      <div class="cm-header" style="margin-bottom:16px;">
+        <div>
+          <h1 class="form-title" style="margin-bottom:2px;">My Assessment History</h1>
+          <p class="card-sub" style="margin-bottom:0;">Saved diabetes risk screenings for <strong>{{ session['username'] }}</strong>.</p>
+        </div>
+        <span class="cm-badge">{{ history | length }} Saved</span>
+      </div>
+
+      {% if history %}
+      <div class="history-table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Date / Time</th>
+              <th>Glucose</th>
+              <th>BMI</th>
+              <th>Age</th>
+              <th>Risk Probability</th>
+              <th>Risk Level</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in history %}
+            <tr>
+              <td>{{ row['created_at'] }}</td>
+              <td>{{ row['glucose'] }} mg/dL</td>
+              <td>{{ row['bmi'] }} kg/m&sup2;</td>
+              <td>{{ row['age'] | int }} yrs</td>
+              <td><strong>{{ row['probability'] }}%</strong></td>
+              <td>
+                {% if row['risk_level'] == 'Low Risk' %}
+                <span class="risk-tag" style="background:#ECFDF5;color:#065F46;">LOW RISK</span>
+                {% elif row['risk_level'] == 'Moderate Risk' %}
+                <span class="risk-tag" style="background:#FFFBEB;color:#92400E;">MODERATE RISK</span>
+                {% else %}
+                <span class="risk-tag" style="background:#FEF2F2;color:#991B1B;">HIGH RISK</span>
+                {% endif %}
+              </td>
+              <td>
+                <form action="{{ url_for('delete_assessment', assessment_id=row['id']) }}" method="POST" style="display:inline;">
+                  <button type="submit" class="btn-del">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="history-empty">
+        <p>You have no saved assessments yet.</p>
+        <button type="button" class="pill pill-green" onclick="switchTab('assessment', document.querySelector('.nav-link'))">Run Your First Assessment</button>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endif %}
+
+<!-- ========== FOOTER ========== -->
+<footer class="site-footer">
+  <span class="footer-brand"><span class="footer-monogram">M7</span> M7 Group</span>
+</footer>
+
+<script>
+function switchTab(name, el){
+  document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });
+  document.querySelectorAll('.nav-link').forEach(function(a){ a.classList.remove('active'); });
+  document.getElementById('panel-' + name).classList.add('active');
+  if(el) el.classList.add('active');
+}
+function loadHealthy(){
+  var v={Pregnancies:0,Glucose:85,BloodPressure:70,SkinThickness:20,Insulin:79,BMI:24.3,DiabetesPedigreeFunction:0.351,Age:31};
+  for(var k in v) document.getElementById(k).value=v[k];
+}
+function loadHighRisk(){
+  var v={Pregnancies:8,Glucose:183,BloodPressure:64,SkinThickness:29,Insulin:200,BMI:36.6,DiabetesPedigreeFunction:1.418,Age:50};
+  for(var k in v) document.getElementById(k).value=v[k];
+}
+function toggleBMI(){document.getElementById('bmi-calc').classList.toggle('hidden')}
+function calcBMI(){
+  var h=parseFloat(document.getElementById('bmi-h').value)/100,w=parseFloat(document.getElementById('bmi-w').value);
+  if(h>0&&w>0){document.getElementById('BMI').value=(w/(h*h)).toFixed(1);document.getElementById('bmi-calc').classList.add('hidden')}
+}
+{% if result %}
+(function(){
+  var targetPct = {{ result.probability }};
+  var targetAngle = -90 + (targetPct / 100) * 180;
+  var needle = document.getElementById('gauge-needle');
+  var numEl = document.getElementById('result-pct-num');
+  if (needle) {
+    requestAnimationFrame(function(){
+      requestAnimationFrame(function(){
+        needle.style.transform = 'rotate(' + targetAngle + 'deg)';
+      });
+    });
+  }
+  if (numEl) {
+    var duration = 1200;
+    var startTime = null;
+    function step(ts) {
+      if (!startTime) startTime = ts;
+      var progress = Math.min((ts - startTime) / duration, 1);
+      var eased = 1 - Math.pow(1 - progress, 3);
+      numEl.textContent = (targetPct * eased).toFixed(1);
+      if (progress < 1) {
+        requestAnimationFrame(step);
+      } else {
+        numEl.textContent = targetPct.toFixed(1);
+      }
+    }
+    requestAnimationFrame(step);
+  }
+})();
+{% endif %}
+</script>
+</body>
+</html>
