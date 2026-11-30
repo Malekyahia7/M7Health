@@ -3,5 +3,6 @@ __pycache__/
 *.pyo
 .ipynb_checkpoints/
 diabetes_app.db
+clinic.db
 .env
 .DS_Store

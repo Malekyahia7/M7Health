@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>قياسات السكر المنزلية - M7Health</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="rtl-mode">
+
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="{{ url_for('index') }}" class="navbar-brand" style="text-decoration:none;">
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+        <rect width="32" height="32" rx="8" fill="#0D9488"/>
+        <path d="M6 16h4l2-5 3 10 2-7 2 4h7" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="navbar-title">M7Health</span>
+    </a>
+    <div class="navbar-links">
+      <a href="{{ url_for('index') }}" class="nav-link">التقييم الطبي</a>
+      <a href="{{ url_for('my_readings') }}" class="nav-link active">قياسات السكر المنزلية</a>
+    </div>
+    <div class="navbar-auth">
+      <span class="user-badge">{{ session['username'] }}</span>
+      <a href="{{ url_for('logout') }}" class="nav-auth-btn">خروج</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container" style="max-width:760px;margin:24px auto;padding:0 16px;">
+  <div class="card" style="margin-bottom:20px;">
+    <h1 class="form-title" style="margin-bottom:4px;">قياسات السكر المنزلية</h1>
+    <p class="card-sub" style="margin-bottom:16px;">سجل قراءاتك اليومية لمتابعتها مع الطبيب.</p>
+
+    <div id="log-msg" class="alert-success" style="display:none;"></div>
+    <div id="log-err" class="alert" style="display:none;"></div>
+
+    <form id="home-log-form" onsubmit="event.preventDefault();saveReading();">
+      <div class="fields-grid">
+        <div class="field">
+          <span class="field-label">قياس السكر (mg/dL)</span>
+          <div class="field-input-row">
+            <input type="number" id="glucose_value" min="20" max="600" step="0.1" placeholder="110" required>
+            <span class="field-unit">mg/dL</span>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">نوع القياس</span>
+          <div class="field-input-row">
+            <select id="reading_type" style="width:100%;height:100%;border:none;outline:none;padding:0 10px;background:transparent;font-family:inherit;color:inherit;font-size:0.95rem;">
+              <option value="صائم">صائم</option>
+              <option value="فاطر">فاطر</option>
+              <option value="عشوائي">عشوائي</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">ملاحظات (اختياري)</span>
+          <div class="field-input-row">
+            <input type="text" id="notes" placeholder="مثال: بعد الإفطار بساعتين">
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">رقم الملف بالعيادة (اختياري)</span>
+          <div class="field-input-row">
+            <input type="number" id="patient_code" value="{{ linked_code }}" placeholder="مثال: 1200" min="1">
+          </div>
+        </div>
+      </div>
+      <button type="submit" class="btn-analyze">حفظ القراءة</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 class="insights-title" style="margin-bottom:12px;">آخر القراءات المسجلة</h2>
+    <div class="history-table-wrap">
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>التاريخ والوقت</th>
+            <th>النوع</th>
+            <th>القراءة</th>
+            <th>ملاحظات</th>
+          </tr>
+        </thead>
+        <tbody id="readings-body">
+          {% for r in readings %}
+          <tr>
+            <td>{{ r['recorded_at'] }}</td>
+            <td>{{ r['reading_type'] }}</td>
+            <td><strong>{{ r['glucose_value'] }} mg/dL</strong></td>
+            <td>{{ r['notes'] or '-' }}</td>
+          </tr>
+          {% else %}
+          <tr id="empty-row"><td colspan="4" style="text-align:center;color:#64748B;">لا توجد قراءات مسجلة بعد.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer class="team-footer no-print" dir="ltr">
+  <div class="team-footer-inner">
+    <div class="team-footer-head">
+      <div class="team-footer-title-wrap">
+        <span class="footer-monogram">M7</span>
+        <div>
+          <div class="team-footer-title">M7 Team</div>
+          <div class="team-footer-sub">Project Development Team</div>
+        </div>
+      </div>
+      <span class="team-footer-copy">M7Health</span>
+    </div>
+    <div class="team-grid">
+      <div class="team-card team-lead">
+        <div class="team-name">Malek Yahia El-Sayed Yassin</div>
+        <span class="team-role-badge">Team Leader &amp; Full-Stack Developer</span>
+      </div>
+      <div class="team-card">
+        <div class="team-name">Adham Ibrahim Hussein</div>
+        <div class="team-role">ML &amp; Data Science Engineer</div>
+      </div>
+      <div class="team-card">
+        <div class="team-name">Mohamed Abdelfattah Rizk</div>
+        <div class="team-role">Frontend &amp; UI/UX Developer</div>
+      </div>
+      <div class="team-card">
+        <div class="team-name">Mostafa Mohamed Mostafa</div>
+        <div class="team-role">Research &amp; Data Preparation</div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
+
+function saveReading(){
+  var msg = document.getElementById('log-msg');
+  var err = document.getElementById('log-err');
+  msg.style.display = 'none';
+  err.style.display = 'none';
+
+  var payload = {
+    glucose_value: document.getElementById('glucose_value').value,
+    reading_type: document.getElementById('reading_type').value,
+    notes: document.getElementById('notes').value,
+    patient_code: document.getElementById('patient_code').value
+  };
+
+  fetch('/api/home-log', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  })
+  .then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
+  .then(function(res){
+    if(!res.ok){
+      err.textContent = res.data.error || 'حدث خطأ أثناء الحفظ.';
+      err.style.display = 'block';
+      return;
+    }
+    msg.textContent = 'تم حفظ القراءة بنجاح.';
+    msg.style.display = 'block';
+    document.getElementById('glucose_value').value = '';
+    document.getElementById('notes').value = '';
+
+    var tbody = document.getElementById('readings-body');
+    tbody.innerHTML = res.data.readings.map(function(r){
+      return '<tr><td>' + r.recorded_at + '</td><td>' + r.reading_type + '</td><td><strong>' + r.glucose_value + ' mg/dL</strong></td><td>' + (r.notes || '-') + '</td></tr>';
+    }).join('');
+  })
+  .catch(function(){
+    err.textContent = 'تعذر الاتصال بالخادم.';
+    err.style.display = 'block';
+  });
+}
+</script>
+</body>
+</html>

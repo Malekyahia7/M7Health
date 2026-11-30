@@ -1,11 +1,11 @@
-import os
+﻿import os
 import json
 import pickle
 import sqlite3
 import warnings
 from datetime import datetime
 import pandas as pd
-from flask import Flask, render_template, request, redirect, url_for, session
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 
 warnings.filterwarnings("ignore")
@@ -14,6 +14,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "diabetes_model.pkl")
 INFO_PATH = os.path.join(BASE_DIR, "model_info.json")
 DB_PATH = os.path.join(BASE_DIR, "diabetes_app.db")
+CLINIC_DB_PATH = os.path.join(BASE_DIR, "clinic.db")
+DOCTOR_PIN = os.environ.get("DOCTOR_PIN", "1234")
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "m7-diabetes-secret-key")
@@ -90,6 +92,14 @@ def init_db():
 init_db()
 
 
+DEFAULT_FEATURES = {
+    "SkinThickness": 29.0,
+    "DiabetesPedigreeFunction": 0.3725,
+    "Insulin": 80.0,
+}
+VISIBLE_FEATURES = [f for f in FEATURE_ORDER if f not in ("SkinThickness", "DiabetesPedigreeFunction")]
+
+
 @app.route("/", methods=["GET", "POST"])
 def index():
     result = None
@@ -100,7 +110,11 @@ def index():
         try:
             values = []
             for feat in FEATURE_ORDER:
-                val = float(request.form[feat])
+                raw = request.form.get(feat, "").strip()
+                if not raw and feat in DEFAULT_FEATURES:
+                    val = DEFAULT_FEATURES[feat]
+                else:
+                    val = float(raw)
                 values.append(val)
                 form_values[feat] = val
         except (KeyError, ValueError):
@@ -112,18 +126,21 @@ def index():
 
             if proba < 40:
                 risk_level = "Low Risk"
+                risk_key = "low"
                 risk_color = "#10B981"
                 risk_badge_bg = "#ECFDF5"
                 risk_badge_color = "#065F46"
                 summary = "Based on the provided metrics, this patient has a low probability of diabetes. Maintain healthy lifestyle habits."
             elif proba < 70:
                 risk_level = "Moderate Risk"
+                risk_key = "mod"
                 risk_color = "#F59E0B"
                 risk_badge_bg = "#FFFBEB"
                 risk_badge_color = "#92400E"
                 summary = "Based on the provided metrics, this patient has a moderate probability of diabetes. Consider lifestyle changes and regular monitoring."
             else:
                 risk_level = "High Risk"
+                risk_key = "high"
                 risk_color = "#EF4444"
                 risk_badge_bg = "#FEF2F2"
                 risk_badge_color = "#991B1B"
@@ -174,6 +191,7 @@ def index():
             result = {
                 "probability": prob_rounded,
                 "risk_level": risk_level,
+                "risk_key": risk_key,
                 "risk_color": risk_color,
                 "risk_badge_bg": risk_badge_bg,
                 "risk_badge_color": risk_badge_color,
@@ -192,7 +210,7 @@ def index():
 
     return render_template(
         "index.html",
-        feature_order=FEATURE_ORDER,
+        feature_order=VISIBLE_FEATURES,
         field_meta=FIELD_META,
         model_info=model_info,
         result=result,
@@ -275,6 +293,525 @@ def delete_assessment(assessment_id):
         conn.commit()
         conn.close()
     return redirect(url_for("index", tab="history"))
+
+
+# ================= CLINIC TRIAGE SYSTEM =================
+CLINICAL_RULES = [
+    ("Glucose",                  140,  "ارتفاع سكر الدم (أعلى من 140 mg/dL)"),
+    ("BMI",                      30,   "ارتفاع مؤشر كتلة الجسم (أعلى من 30)"),
+    ("BloodPressure",            90,   "ارتفاع ضغط الدم (أعلى من 90 mmHg)"),
+    ("Age",                      45,   "تقدم العمر (أكبر من 45 سنة)"),
+    ("DiabetesPedigreeFunction", 0.5,  "ارتفاع معامل الوراثة العائلي (أعلى من 0.5)"),
+    ("Insulin",                  166,  "ارتفاع مستوى الإنسولين (أعلى من 166 µU/mL)"),
+    ("Pregnancies",              4,    "تعدد مرات الحمل (أكثر من 4)"),
+    ("SkinThickness",            35,   "زيادة سماكة الجلد (أعلى من 35 mm)"),
+]
+
+
+def get_clinic_db():
+    conn = sqlite3.connect(CLINIC_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_clinic_db():
+    conn = get_clinic_db()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS patients (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            patient_code INTEGER,
+            name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            age REAL NOT NULL,
+            pregnancies REAL NOT NULL,
+            glucose REAL NOT NULL,
+            blood_pressure REAL NOT NULL,
+            skin_thickness REAL NOT NULL,
+            insulin REAL NOT NULL,
+            bmi REAL NOT NULL,
+            dpf REAL NOT NULL,
+            risk_score REAL NOT NULL,
+            priority TEXT NOT NULL,
+            top_reasons TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Waiting',
+            created_at TEXT NOT NULL
+        )
+    """)
+    cols = [r["name"] for r in conn.execute("PRAGMA table_info(patients)").fetchall()]
+    if "patient_code" not in cols:
+        conn.execute("ALTER TABLE patients ADD COLUMN patient_code INTEGER")
+    missing = conn.execute("SELECT id, phone FROM patients WHERE patient_code IS NULL ORDER BY id ASC").fetchall()
+    if missing:
+        max_row = conn.execute("SELECT COALESCE(MAX(patient_code), 1199) AS m FROM patients").fetchone()
+        next_code = max_row["m"] + 1
+        phone_map = {}
+        for row in missing:
+            p_phone = row["phone"]
+            if p_phone not in phone_map:
+                existing = conn.execute(
+                    "SELECT patient_code FROM patients WHERE phone = ? AND patient_code IS NOT NULL LIMIT 1",
+                    (p_phone,),
+                ).fetchone()
+                if existing:
+                    phone_map[p_phone] = existing["patient_code"]
+                else:
+                    phone_map[p_phone] = next_code
+                    next_code += 1
+            conn.execute("UPDATE patients SET patient_code = ? WHERE id = ?", (phone_map[p_phone], row["id"]))
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS home_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            patient_code INTEGER,
+            glucose_value REAL NOT NULL,
+            reading_type TEXT NOT NULL,
+            notes TEXT,
+            recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+
+init_clinic_db()
+
+
+def compute_top_reasons(inputs):
+    importances = dict(zip(FEATURE_ORDER, model.feature_importances_))
+    triggered = []
+    for feat, threshold, label in CLINICAL_RULES:
+        val = inputs[feat]
+        if val > threshold:
+            weight = importances.get(feat, 0.1) * (val / threshold)
+            triggered.append((weight, label))
+    triggered.sort(key=lambda x: x[0], reverse=True)
+    reasons = [item[1] for item in triggered[:3]]
+    return reasons if reasons else ["جميع المؤشرات الحيوية ضمن النطاق الطبيعي"]
+
+
+def determine_priority(risk_score, glucose):
+    if risk_score >= 70 or glucose >= 180:
+        return "High"
+    if risk_score >= 40:
+        return "Moderate"
+    return "Low"
+
+
+@app.route("/checkin", methods=["GET", "POST"])
+def checkin():
+    confirmation = None
+    error = None
+
+    if request.method == "POST":
+        try:
+            name = request.form.get("name", "").strip()
+            phone = request.form.get("phone", "").strip()
+            if not name or not phone:
+                raise ValueError("Missing name or phone")
+
+            weight = request.form.get("weight", "").strip()
+            height = request.form.get("height", "").strip()
+            bmi_raw = request.form.get("BMI", "").strip()
+
+            if weight and height and float(height) > 0:
+                h_m = float(height) / 100.0
+                bmi_val = round(float(weight) / (h_m * h_m), 1)
+            elif bmi_raw:
+                bmi_val = float(bmi_raw)
+            else:
+                raise ValueError("Missing BMI")
+
+            skin_raw = request.form.get("SkinThickness", "").strip()
+            ins_raw = request.form.get("Insulin", "").strip()
+            dpf_raw = request.form.get("DiabetesPedigreeFunction", "").strip()
+
+            inputs = {
+                "Pregnancies": float(request.form["Pregnancies"]),
+                "Glucose": float(request.form["Glucose"]),
+                "BloodPressure": float(request.form["BloodPressure"]),
+                "SkinThickness": float(skin_raw) if skin_raw else DEFAULT_FEATURES["SkinThickness"],
+                "Insulin": float(ins_raw) if ins_raw else DEFAULT_FEATURES["Insulin"],
+                "BMI": bmi_val,
+                "DiabetesPedigreeFunction": float(dpf_raw) if dpf_raw else DEFAULT_FEATURES["DiabetesPedigreeFunction"],
+                "Age": float(request.form["Age"]),
+            }
+        except (KeyError, ValueError):
+            error = "يرجى إدخال جميع البيانات الطبية والأرقام بشكل صحيح."
+            return render_template("checkin.html", confirmation=None, error=error)
+
+        df = pd.DataFrame([[inputs[f] for f in FEATURE_ORDER]], columns=FEATURE_ORDER)
+        risk_score = round(float(model.predict_proba(df)[0][1] * 100), 1)
+        priority = determine_priority(risk_score, inputs["Glucose"])
+        top_reasons = compute_top_reasons(inputs)
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        conn = get_clinic_db()
+        existing = conn.execute(
+            "SELECT patient_code FROM patients WHERE phone = ? AND patient_code IS NOT NULL ORDER BY id ASC LIMIT 1",
+            (phone,),
+        ).fetchone()
+        if existing:
+            patient_code = existing["patient_code"]
+        else:
+            max_row = conn.execute("SELECT COALESCE(MAX(patient_code), 1199) AS m FROM patients").fetchone()
+            patient_code = max_row["m"] + 1
+
+        cur = conn.execute(
+            """
+            INSERT INTO patients (
+                patient_code, name, phone, age, pregnancies, glucose, blood_pressure,
+                skin_thickness, insulin, bmi, dpf, risk_score, priority,
+                top_reasons, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Waiting', ?)
+            """,
+            (
+                patient_code, name, phone, inputs["Age"], inputs["Pregnancies"], inputs["Glucose"],
+                inputs["BloodPressure"], inputs["SkinThickness"], inputs["Insulin"],
+                inputs["BMI"], inputs["DiabetesPedigreeFunction"], risk_score, priority,
+                json.dumps(top_reasons, ensure_ascii=False), now_str,
+            ),
+        )
+        patient_id = cur.lastrowid
+        conn.commit()
+        conn.close()
+
+        confirmation = {
+            "queue_number": patient_id,
+            "patient_code": patient_code,
+            "name": name,
+            "priority": priority,
+            "risk_score": risk_score,
+            "bmi": inputs["BMI"],
+        }
+
+    return render_template("checkin.html", confirmation=confirmation, error=error)
+
+
+@app.route("/doctor", methods=["GET", "POST"])
+def doctor():
+    error = None
+    if request.method == "POST":
+        pin = request.form.get("pin", "").strip()
+        if pin == DOCTOR_PIN:
+            session["doctor_auth"] = True
+            return redirect(url_for("doctor"))
+        error = "رمز الدخول غير صحيح. حاول مرة أخرى."
+
+    return render_template("doctor.html", authenticated=session.get("doctor_auth", False), error=error)
+
+
+@app.route("/doctor/logout")
+def doctor_logout():
+    session.pop("doctor_auth", None)
+    return redirect(url_for("doctor"))
+
+
+@app.route("/api/queue", methods=["GET"])
+def api_queue():
+    if not session.get("doctor_auth"):
+        return jsonify({"error": "Unauthorized"}), 401
+
+    today_prefix = datetime.now().strftime("%Y-%m-%d")
+    conn = get_clinic_db()
+    rows = conn.execute(
+        """
+        SELECT * FROM patients
+        WHERE created_at LIKE ?
+        ORDER BY
+            CASE priority
+                WHEN 'High' THEN 1
+                WHEN 'Moderate' THEN 2
+                ELSE 3
+            END ASC,
+            created_at ASC
+        """,
+        (f"{today_prefix}%",),
+    ).fetchall()
+    conn.close()
+
+    patients = []
+    high_risk = 0
+    waiting = 0
+    conn = get_clinic_db()
+    for r in rows:
+        if r["priority"] == "High":
+            high_risk += 1
+        if r["status"] == "Waiting":
+            waiting += 1
+
+        prev_row = None
+        if r["patient_code"] is not None:
+            prev_row = conn.execute(
+                """
+                SELECT glucose, blood_pressure, bmi, risk_score, created_at
+                FROM patients
+                WHERE patient_code = ? AND id < ?
+                ORDER BY id DESC LIMIT 1
+                """,
+                (r["patient_code"], r["id"]),
+            ).fetchone()
+
+        prev_visit = dict(prev_row) if prev_row else None
+
+        patients.append({
+            "id": r["id"],
+            "patient_code": r["patient_code"],
+            "name": r["name"],
+            "phone": r["phone"],
+            "age": r["age"],
+            "pregnancies": r["pregnancies"],
+            "glucose": r["glucose"],
+            "blood_pressure": r["blood_pressure"],
+            "skin_thickness": r["skin_thickness"],
+            "insulin": r["insulin"],
+            "bmi": r["bmi"],
+            "dpf": r["dpf"],
+            "risk_score": r["risk_score"],
+            "priority": r["priority"],
+            "top_reasons": json.loads(r["top_reasons"]),
+            "status": r["status"],
+            "created_at": r["created_at"],
+            "previous_visit": prev_visit,
+        })
+    conn.close()
+
+    return jsonify({
+        "counts": {
+            "total": len(patients),
+            "high_risk": high_risk,
+            "waiting": waiting,
+        },
+        "patients": patients,
+    })
+
+
+@app.route("/api/doctor/patient/<int:patient_code>", methods=["GET"])
+def api_doctor_patient(patient_code):
+    if not session.get("doctor_auth"):
+        return jsonify({"error": "Unauthorized"}), 401
+
+    conn = get_clinic_db()
+    rows = conn.execute(
+        "SELECT * FROM patients WHERE patient_code = ? ORDER BY created_at DESC, id DESC",
+        (patient_code,),
+    ).fetchall()
+
+    if not rows:
+        conn.close()
+        return jsonify({"error": "Not found"}), 404
+
+    hr_rows = conn.execute(
+        """
+        SELECT id, user_id, patient_code, glucose_value, reading_type, notes, recorded_at
+        FROM home_readings
+        WHERE patient_code = ?
+           OR user_id IN (SELECT DISTINCT user_id FROM home_readings WHERE patient_code = ?)
+        ORDER BY recorded_at DESC, id DESC
+        LIMIT 30
+        """,
+        (patient_code, patient_code),
+    ).fetchall()
+    conn.close()
+
+    visits = []
+    for r in rows:
+        visits.append({
+            "id": r["id"],
+            "patient_code": r["patient_code"],
+            "name": r["name"],
+            "phone": r["phone"],
+            "age": r["age"],
+            "glucose": r["glucose"],
+            "blood_pressure": r["blood_pressure"],
+            "bmi": r["bmi"],
+            "insulin": r["insulin"],
+            "risk_score": r["risk_score"],
+            "priority": r["priority"],
+            "top_reasons": json.loads(r["top_reasons"]),
+            "status": r["status"],
+            "created_at": r["created_at"],
+        })
+
+    latest = visits[0]
+    prev_visit = None
+    if len(visits) > 1:
+        p = visits[1]
+        prev_visit = {
+            "glucose": p["glucose"],
+            "blood_pressure": p["blood_pressure"],
+            "bmi": p["bmi"],
+            "risk_score": p["risk_score"],
+            "created_at": p["created_at"],
+        }
+
+    home_readings = [
+        {
+            "id": hr["id"],
+            "glucose_value": hr["glucose_value"],
+            "reading_type": hr["reading_type"],
+            "notes": hr["notes"] or "",
+            "recorded_at": hr["recorded_at"],
+        }
+        for hr in hr_rows
+    ]
+
+    fasting_vals = [x["glucose_value"] for x in home_readings if x["reading_type"] == "صائم"]
+    post_vals = [x["glucose_value"] for x in home_readings if x["reading_type"] == "فاطر"]
+    all_vals = [x["glucose_value"] for x in home_readings]
+
+    home_summary = {
+        "avg_fasting": round(sum(fasting_vals) / len(fasting_vals), 1) if fasting_vals else None,
+        "avg_post_meal": round(sum(post_vals) / len(post_vals), 1) if post_vals else None,
+        "min_val": min(all_vals) if all_vals else None,
+        "max_val": max(all_vals) if all_vals else None,
+        "total_count": len(all_vals),
+    }
+
+    return jsonify({
+        "patient_code": patient_code,
+        "profile": {
+            "name": latest["name"],
+            "phone": latest["phone"],
+            "age": latest["age"],
+            "total_visits": len(visits),
+        },
+        "latest": latest,
+        "previous_visit": prev_visit,
+        "visits": visits,
+        "home_readings": home_readings,
+        "home_summary": home_summary,
+    })
+
+
+@app.route("/my-readings", methods=["GET"])
+def my_readings():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    conn = get_clinic_db()
+    rows = conn.execute(
+        """
+        SELECT id, patient_code, glucose_value, reading_type, notes, recorded_at
+        FROM home_readings
+        WHERE user_id = ?
+        ORDER BY recorded_at DESC, id DESC
+        LIMIT 30
+        """,
+        (session["user_id"],),
+    ).fetchall()
+    linked = conn.execute(
+        "SELECT patient_code FROM home_readings WHERE user_id = ? AND patient_code IS NOT NULL ORDER BY id DESC LIMIT 1",
+        (session["user_id"],),
+    ).fetchone()
+    conn.close()
+
+    return render_template(
+        "my_readings.html",
+        readings=rows,
+        linked_code=linked["patient_code"] if linked else "",
+    )
+
+
+@app.route("/api/home-log", methods=["POST"])
+def api_home_log():
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    data = request.get_json(silent=True) or request.form
+    try:
+        glucose_value = float(data.get("glucose_value", ""))
+        if glucose_value < 20 or glucose_value > 600:
+            raise ValueError("Out of range")
+    except (TypeError, ValueError):
+        return jsonify({"error": "يرجى إدخال قراءة سكر صحيحة (20 - 600 mg/dL)"}), 400
+
+    reading_type = str(data.get("reading_type", "عشوائي")).strip()
+    if reading_type not in ("صائم", "فاطر", "عشوائي"):
+        reading_type = "عشوائي"
+
+    notes = str(data.get("notes", "")).strip()[:200]
+    raw_code = str(data.get("patient_code", "")).strip()
+
+    conn = get_clinic_db()
+    patient_code = None
+    if raw_code.isdigit():
+        patient_code = int(raw_code)
+    else:
+        prev = conn.execute(
+            "SELECT patient_code FROM home_readings WHERE user_id = ? AND patient_code IS NOT NULL ORDER BY id DESC LIMIT 1",
+            (session["user_id"],),
+        ).fetchone()
+        if prev:
+            patient_code = prev["patient_code"]
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    conn.execute(
+        """
+        INSERT INTO home_readings (user_id, patient_code, glucose_value, reading_type, notes, recorded_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (session["user_id"], patient_code, glucose_value, reading_type, notes, now_str),
+    )
+    conn.commit()
+
+    rows = conn.execute(
+        """
+        SELECT id, patient_code, glucose_value, reading_type, notes, recorded_at
+        FROM home_readings
+        WHERE user_id = ?
+        ORDER BY recorded_at DESC, id DESC
+        LIMIT 30
+        """,
+        (session["user_id"],),
+    ).fetchall()
+    conn.close()
+
+    return jsonify({
+        "ok": True,
+        "readings": [dict(r) for r in rows],
+    })
+
+
+@app.route("/api/patient/<int:patient_id>/status", methods=["POST"])
+def update_patient_status(patient_id):
+    if not session.get("doctor_auth"):
+        return jsonify({"error": "Unauthorized"}), 401
+
+    data = request.get_json(silent=True) or {}
+    new_status = data.get("status")
+    if new_status not in ("Waiting", "In-Consultation", "Done"):
+        return jsonify({"error": "Invalid status"}), 400
+
+    conn = get_clinic_db()
+    conn.execute("UPDATE patients SET status = ? WHERE id = ?", (new_status, patient_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "id": patient_id, "status": new_status})
+
+
+@app.route("/api/doctor/patient/<int:patient_id>/phone", methods=["POST"])
+def update_patient_phone(patient_id):
+    if not session.get("doctor_auth"):
+        return jsonify({"error": "Unauthorized"}), 401
+
+    data = request.get_json(silent=True) or {}
+    phone = str(data.get("phone", "")).strip()
+    if not phone:
+        return jsonify({"error": "Invalid phone"}), 400
+
+    conn = get_clinic_db()
+    row = conn.execute("SELECT patient_code FROM patients WHERE id = ?", (patient_id,)).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"error": "Not found"}), 404
+
+    if row["patient_code"] is not None:
+        conn.execute("UPDATE patients SET phone = ? WHERE patient_code = ?", (phone, row["patient_code"]))
+    else:
+        conn.execute("UPDATE patients SET phone = ? WHERE id = ?", (phone, patient_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "ok", "phone": phone})
 
 
 if __name__ == "__main__":

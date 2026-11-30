@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M7Health Smart Clinic Triage - لوحة الطبيب</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<div id="splash-screen" class="splash-screen no-print" dir="rtl">
+  <div class="splash-content">
+    <div class="splash-heart-wrap">
+      <svg class="splash-heart" viewBox="0 0 64 64" fill="none">
+        <path d="M32 54C32 54 8 39 8 22.5C8 14.5 14.2 8.5 21.5 8.5C26 8.5 29.8 10.8 32 14.2C34.2 10.8 38 8.5 42.5 8.5C49.8 8.5 56 14.5 56 22.5C56 39 32 54 32 54Z" fill="rgba(13,148,136,0.12)" stroke="#0D9488" stroke-width="2.5" stroke-linejoin="round"/>
+        <path class="splash-ecg" d="M14 31H24L27.5 22L31.5 39L35 27L38 31H50" stroke="#0D9488" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="splash-brand">M7Health</div>
+    <div class="splash-slogan">صحتك أولويتنا</div>
+    <div class="splash-note">ملحوظة: هذا نموذج تجريبي للأغراض التعليمية والبحثية فقط، ولا يُغني عن الاستشارة الطبية المتخصصة.</div>
+  </div>
+</div>
+<script>
+(function(){
+  var s = document.getElementById('splash-screen');
+  if(!s) return;
+  try {
+    if(sessionStorage.getItem('m7_splash_seen')) { s.style.display = 'none'; return; }
+    sessionStorage.setItem('m7_splash_seen', '1');
+  } catch(e){}
+  setTimeout(function(){
+    s.classList.add('splash-hide');
+    setTimeout(function(){ s.style.display = 'none'; }, 450);
+  }, 2200);
+})();
+</script>
+
+<nav class="navbar no-print">
+  <div class="navbar-inner">
+    <a href="{{ url_for('checkin') }}" class="navbar-brand">
+      <span class="brand-badge">M7</span>
+      <span class="navbar-title">M7Health Smart Clinic Triage</span>
+    </a>
+    <div class="navbar-links">
+      <a href="{{ url_for('index') }}" class="nav-link">النظام الرئيسي</a>
+      <a href="{{ url_for('checkin') }}" class="nav-link">تسجيل الاستقبال</a>
+      <a href="{{ url_for('doctor') }}" class="nav-link active">لوحة الطبيب</a>
+      {% if authenticated %}
+      <a href="{{ url_for('doctor_logout') }}" class="nav-link nav-logout">خروج</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+{% if not authenticated %}
+<main class="auth-wrap">
+  <div class="card auth-card">
+    <div class="doctor-gate-badge">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      تسجيل دخول الطبيب
+    </div>
+    <h1>دخول الطبيب</h1>
+    <p class="sub">أدخل رمز الدخول للوصول إلى طابور الفرز.</p>
+    {% if error %}
+    <div class="alert">{{ error }}</div>
+    {% endif %}
+    <form action="{{ url_for('doctor') }}" method="POST" class="auth-form">
+      <div class="field">
+        <label for="pin">رمز الدخول</label>
+        <input type="password" id="pin" name="pin" placeholder="••••" required autofocus>
+      </div>
+      <button type="submit" class="btn-primary">دخول</button>
+    </form>
+  </div>
+</main>
+
+{% else %}
+<main class="doctor-container">
+
+  <!-- Top Stats Bar -->
+  <section class="stats-bar no-print">
+    <div class="card stat-card">
+      <span class="stat-lbl">إجمالي مرضى اليوم</span>
+      <span class="stat-num" id="stat-total">0</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-lbl">حالات خطورة عالية (High)</span>
+      <span class="stat-num stat-red" id="stat-high">0</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-lbl">في الانتظار (Waiting)</span>
+      <span class="stat-num stat-teal" id="stat-waiting">0</span>
+    </div>
+  </section>
+
+  <!-- 2-Column Triage Workspace -->
+  <section class="triage-grid">
+    <!-- Queue List -->
+    <div class="card queue-panel no-print">
+      <div class="panel-head">
+        <h2>طابور الفرز</h2>
+        <span class="live-dot">تحديث تلقائي كل 10 ثوانٍ</span>
+      </div>
+      <form class="lookup-row" onsubmit="event.preventDefault();lookupPatient();">
+        <input type="number" id="lookup-code" placeholder="رقم الملف (مثال: 1200)" min="1">
+        <button type="submit" class="btn-lookup">بحث</button>
+      </form>
+      <div id="lookup-error" class="lookup-error" style="display:none;"></div>
+      <div id="queue-list" class="queue-list">
+        <p class="empty-msg">جاري تحميل الطابور...</p>
+      </div>
+      <div id="done-section" style="display:none;margin-top:14px;padding-top:12px;border-top:1px solid #E2E8F0;">
+        <h3 style="font-size:0.85rem;margin-bottom:8px;">تم الكشف اليوم (<span id="done-count">0</span>)</h3>
+        <div id="done-list" class="queue-list" style="max-height:180px;"></div>
+      </div>
+    </div>
+
+    <!-- Patient Detail / Report Panel -->
+    <div class="card detail-panel" id="detail-panel">
+      <div id="detail-empty" class="empty-msg">اختر مريضاً من الطابور لعرض التفاصيل والتشخيص المبدئي.</div>
+
+      <div id="detail-content" style="display:none;">
+        <div class="detail-head">
+          <div>
+            <h2 id="d-name">-</h2>
+            <p class="sub" id="d-meta">-</p>
+          </div>
+          <span id="d-prio-badge" class="prio-badge">-</span>
+        </div>
+
+        <!-- Risk Gauge -->
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 200 115">
+            <defs>
+              <linearGradient id="gGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#10B981"/>
+                <stop offset="48%" stop-color="#F59E0B"/>
+                <stop offset="100%" stop-color="#EF4444"/>
+              </linearGradient>
+            </defs>
+            <path d="M15 100 A85 85 0 0 1 185 100" fill="none" stroke="url(#gGrad)" stroke-width="16" stroke-linecap="round"/>
+            <g id="d-needle" class="gauge-needle" style="transform-origin:100px 100px;transform:rotate(-90deg);">
+              <polygon points="96,100 100,26 104,100" fill="#0F1E36" stroke="#FFFFFF" stroke-width="1"/>
+            </g>
+            <circle cx="100" cy="100" r="6" fill="#0F1E36" stroke="#FFFFFF" stroke-width="2"/>
+          </svg>
+          <div class="gauge-score" id="d-score">0%</div>
+        </div>
+
+        <!-- Vitals Summary -->
+        <div class="vitals-grid" id="d-vitals"></div>
+
+        <!-- Previous vs Current Visit Comparison -->
+        <div class="info-block" id="d-compare-block" style="display:none;">
+          <div class="compare-head">
+            <h3>مقارنة بالزيارة السابقة</h3>
+            <span class="compare-date" id="d-prev-date"></span>
+          </div>
+          <table class="compare-table">
+            <thead>
+              <tr><th>المؤشر</th><th>السابقة</th><th>الحالية</th><th>التغير</th></tr>
+            </thead>
+            <tbody id="d-compare-body"></tbody>
+          </table>
+        </div>
+
+        <!-- Top 3 Reasons -->
+        <div class="info-block">
+          <h3>أبرز أسباب التقييم</h3>
+          <ul id="d-reasons" class="reasons-list"></ul>
+        </div>
+
+        <!-- Suggested Labs -->
+        <div class="info-block">
+          <h3>الفحوصات المقترحة</h3>
+          <div id="d-labs" class="labs-list"></div>
+        </div>
+
+        <!-- Full Visit History (when looking up by patient_code) -->
+        <div class="info-block" id="d-history-block" style="display:none;">
+          <h3>سجل الزيارات</h3>
+          <div id="d-history-list" class="visit-history-list"></div>
+        </div>
+
+        <!-- Home Glucose Monitoring Summary -->
+        <div class="info-block" id="d-home-block" style="display:none;">
+          <div class="chart-head">
+            <h3>قياسات السكر المنزلية</h3>
+            <div class="chart-toggle no-print" id="d-chart-toggle" style="display:none;">
+              <button type="button" id="btn-chart-home" class="ct-btn active" onclick="switchChartMode('home')">منحنى السكر المنزلي</button>
+              <button type="button" id="btn-chart-risk" class="ct-btn" onclick="switchChartMode('risk')">تطور نسبة الخطر</button>
+            </div>
+          </div>
+          <div class="home-summary-strip" id="d-home-summary"></div>
+          <div class="chart-box" id="d-chart-box"><canvas id="d-trend-chart"></canvas></div>
+          <p class="sub" id="d-chart-empty" style="display:none;margin-bottom:10px;">لا توجد قراءات كافية للرسم البياني</p>
+          <div class="home-table-wrap" id="d-home-table-wrap"></div>
+        </div>
+
+        <!-- WhatsApp Visit Summary -->
+        <div class="wa-card no-print" id="d-wa-card">
+          <h3>إرسال ملخص الزيارة عبر واتساب</h3>
+          <div class="wa-checks">
+            <label><input type="checkbox" class="wa-lab" value="HbA1c"> سكر تراكمي (HbA1c)</label>
+            <label><input type="checkbox" class="wa-lab" value="FBS"> سكر صائم (FBS)</label>
+            <label><input type="checkbox" class="wa-lab" value="2h-PP"> سكر فاطر بعد ساعتين (2h-PP)</label>
+            <label><input type="checkbox" class="wa-lab" value="Kidney"> وظائف كلى (Kidney Function)</label>
+          </div>
+          <div class="wa-fields">
+            <div class="wa-field">
+              <label for="wa-phone">رقم الواتساب</label>
+              <input type="text" id="wa-phone" placeholder="01xxxxxxxxx">
+            </div>
+            <div class="wa-field">
+              <label for="wa-date">ميعاد الاستشارة القادمة</label>
+              <input type="date" id="wa-date">
+            </div>
+          </div>
+          <div class="wa-field" style="margin-bottom:10px;">
+            <label for="wa-note">ملاحظات إضافية للمريض</label>
+            <input type="text" id="wa-note" placeholder="اختياري">
+          </div>
+          <div id="wa-error" class="lookup-error" style="display:none;"></div>
+          <button type="button" class="btn-wa" onclick="sendWhatsAppSummary(event)">إرسال عبر واتساب</button>
+        </div>
+
+        <!-- Actions -->
+        <div class="detail-actions no-print">
+          <button type="button" class="btn-action btn-start" onclick="changeStatus('In-Consultation')">بدء الكشف</button>
+          <button type="button" class="btn-action btn-done" onclick="changeStatus('Done')">إنهاء الكشف</button>
+          <button type="button" class="btn-action btn-print" onclick="window.print()">طباعة / حفظ PDF</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+{% endif %}
+
+<footer class="team-footer no-print" dir="ltr">
+  <div class="team-footer-inner">
+    <div class="team-footer-head">
+      <div class="team-footer-title-wrap">
+        <span class="brand-badge sm">M7</span>
+        <div>
+          <div class="team-footer-title">M7 Team</div>
+          <div class="team-footer-sub">Project Development Team</div>
+        </div>
+      </div>
+      <span class="team-footer-copy">M7Health</span>
+    </div>
+    <div class="team-grid">
+      <div class="team-card team-lead">
+        <div class="team-name">Malek Yahia El-Sayed Yassin</div>
+        <span class="team-role-badge">Team Leader &amp; Full-Stack Developer</span>
+      </div>
+      <div class="team-card">
+        <div class="team-name">Adham Ibrahim Hussein</div>
+        <div class="team-role">ML &amp; Data Science Engineer</div>
+      </div>
+      <div class="team-card">
+        <div class="team-name">Mohamed Abdelfattah Rizk</div>
+        <div class="team-role">Frontend &amp; UI/UX Developer</div>
+      </div>
+      <div class="team-card">
+        <div class="team-name">Mostafa Mohamed Mostafa</div>
+        <div class="team-role">Research &amp; Data Preparation</div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
+</script>
+
+{% if authenticated %}
+<script>
+var queueData = [];
+var selectedId = null;
+var currentPatient = null;
+var trendChart = null;
+var currentChartMode = 'home';
+var currentHomeReadings = [];
+var currentVisitList = [];
+
+function prioLabel(p) {
+  if (p === 'High') return 'خطورة عالية';
+  if (p === 'Moderate') return 'خطورة متوسطة';
+  return 'خطورة منخفضة';
+}
+
+function statusLabel(s) {
+  if (s === 'In-Consultation') return 'قيد الكشف';
+  if (s === 'Done') return 'تم الانتهاء';
+  return 'في الانتظار';
+}
+
+function fetchQueue() {
+  fetch('/api/queue')
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (!data.patients) return;
+      queueData = data.patients;
+      document.getElementById('stat-total').textContent = data.counts.total;
+      document.getElementById('stat-high').textContent = data.counts.high_risk;
+      document.getElementById('stat-waiting').textContent = data.counts.waiting;
+      renderQueue();
+    });
+}
+
+function renderQueue() {
+  var el = document.getElementById('queue-list');
+  var doneSec = document.getElementById('done-section');
+  var doneEl = document.getElementById('done-list');
+
+  var activeList = queueData.filter(function(p) { return p.status !== 'Done'; });
+  var doneList = queueData.filter(function(p) { return p.status === 'Done'; });
+
+  if (!activeList.length) {
+    el.innerHTML = '<p class="empty-msg">لا توجد حالات في الانتظار حالياً.</p>';
+  } else {
+    el.innerHTML = activeList.map(function(p) {
+      var active = p.id === selectedId ? ' active' : '';
+      var codeStr = p.patient_code ? '#' + p.patient_code : '#' + p.id;
+      return '<div class="q-item' + active + '" onclick="selectPatient(' + p.id + ')">' +
+        '<div class="q-top">' +
+          '<span class="q-num">' + codeStr + '</span>' +
+          '<strong class="q-name">' + p.name + '</strong>' +
+          '<span class="prio-badge prio-' + p.priority.toLowerCase() + '">' + prioLabel(p.priority) + '</span>' +
+        '</div>' +
+        '<div class="q-bot">' +
+          '<span>السكر: ' + p.glucose + ' | BMI: ' + p.bmi + '</span>' +
+          '<span class="status-tag st-' + p.status.toLowerCase() + '">' + statusLabel(p.status) + '</span>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  if (doneList.length) {
+    document.getElementById('done-count').textContent = doneList.length;
+    doneEl.innerHTML = doneList.map(function(p) {
+      var active = p.id === selectedId ? ' active' : '';
+      var codeStr = p.patient_code ? '#' + p.patient_code : '#' + p.id;
+      return '<div class="q-item' + active + '" style="opacity:0.75;" onclick="selectPatient(' + p.id + ')">' +
+        '<div class="q-top">' +
+          '<span class="q-num">' + codeStr + '</span>' +
+          '<strong class="q-name">' + p.name + '</strong>' +
+          '<span class="status-tag st-done">تم الانتهاء</span>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    doneSec.style.display = 'block';
+  } else {
+    doneSec.style.display = 'none';
+  }
+}
+
+function diffCell(prevVal, currVal, unit) {
+  var diff = +(currVal - prevVal).toFixed(1);
+  if (diff === 0) return '<span class="diff-flat">ثابت</span>';
+  var cls = diff > 0 ? 'diff-up' : 'diff-down';
+  var sign = diff > 0 ? '+' : '';
+  return '<span class="' + cls + '">' + sign + diff + (unit ? ' ' + unit : '') + '</span>';
+}
+
+function showPatientDetail(p, visitsList) {
+  var isSamePatient = (currentPatient && currentPatient.id === p.id);
+  currentPatient = p;
+  document.getElementById('detail-empty').style.display = 'none';
+  document.getElementById('detail-content').style.display = 'block';
+
+  if (!isSamePatient) {
+    document.getElementById('wa-phone').value = p.phone || '';
+    document.getElementById('wa-error').style.display = 'none';
+    document.getElementById('wa-note').value = '';
+    document.querySelectorAll('.wa-lab').forEach(function(cb) {
+      cb.checked = (cb.value === 'HbA1c' && (p.priority === 'High' || p.priority === 'Moderate'));
+    });
+  }
+
+  var codeTag = p.patient_code ? '#' + p.patient_code : '#' + p.id;
+  document.getElementById('d-name').textContent = codeTag + ' - ' + p.name;
+  document.getElementById('d-meta').textContent = 'الهاتف: ' + p.phone + ' | العمر: ' + p.age + ' سنة | ' + p.created_at;
+
+  var badge = document.getElementById('d-prio-badge');
+  badge.className = 'prio-badge prio-' + p.priority.toLowerCase();
+  badge.textContent = prioLabel(p.priority);
+
+  var angle = -90 + (p.risk_score / 100) * 180;
+  var needle = document.getElementById('d-needle');
+  requestAnimationFrame(function() {
+    needle.style.transform = 'rotate(' + angle + 'deg)';
+  });
+  document.getElementById('d-score').textContent = p.risk_score + '%';
+
+  document.getElementById('d-vitals').innerHTML =
+    '<div><span>السكر:</span><strong>' + p.glucose + ' mg/dL</strong></div>' +
+    '<div><span>الضغط:</span><strong>' + p.blood_pressure + ' mmHg</strong></div>' +
+    '<div><span>BMI:</span><strong>' + p.bmi + '</strong></div>' +
+    '<div><span>الإنسولين:</span><strong>' + p.insulin + '</strong></div>';
+
+  var cmpBlock = document.getElementById('d-compare-block');
+  if (p.previous_visit) {
+    var pv = p.previous_visit;
+    document.getElementById('d-prev-date').textContent = pv.created_at;
+    document.getElementById('d-compare-body').innerHTML =
+      '<tr><td>سكر الدم</td><td>' + pv.glucose + '</td><td>' + p.glucose + '</td><td>' + diffCell(pv.glucose, p.glucose, '') + '</td></tr>' +
+      '<tr><td>BMI</td><td>' + pv.bmi + '</td><td>' + p.bmi + '</td><td>' + diffCell(pv.bmi, p.bmi, '') + '</td></tr>' +
+      '<tr><td>ضغط الدم</td><td>' + pv.blood_pressure + '</td><td>' + p.blood_pressure + '</td><td>' + diffCell(pv.blood_pressure, p.blood_pressure, '') + '</td></tr>' +
+      '<tr><td>نسبة الخطورة</td><td>' + pv.risk_score + '%</td><td>' + p.risk_score + '%</td><td>' + diffCell(pv.risk_score, p.risk_score, '%') + '</td></tr>';
+    cmpBlock.style.display = 'block';
+  } else {
+    cmpBlock.style.display = 'none';
+  }
+
+  document.getElementById('d-reasons').innerHTML = p.top_reasons.map(function(r) {
+    return '<li>' + r + '</li>';
+  }).join('');
+
+  var labs = p.priority === 'High'
+    ? ['تحليل السكر التراكمي (HbA1c)', 'سكر صائم (Fasting Glucose)', 'وظائف الكلى والدهون']
+    : p.priority === 'Moderate'
+    ? ['تحليل السكر التراكمي (HbA1c)', 'اختبار تحمل الجلوكوز (OGTT)']
+    : ['متابعة دورية كل 6 أشهر', 'نظام غذائي متوازن'];
+
+  document.getElementById('d-labs').innerHTML = labs.map(function(l) {
+    return '<span class="lab-chip">' + l + '</span>';
+  }).join('');
+
+  var histBlock = document.getElementById('d-history-block');
+  if (visitsList && visitsList.length) {
+    document.getElementById('d-history-list').innerHTML = visitsList.map(function(v) {
+      return '<div class="vh-row">' +
+        '<span>' + v.created_at + '</span>' +
+        '<span>سكر: ' + v.glucose + ' | BMI: ' + v.bmi + '</span>' +
+        '<strong>' + v.risk_score + '% (' + prioLabel(v.priority) + ')</strong>' +
+      '</div>';
+    }).join('');
+    histBlock.style.display = 'block';
+  } else {
+    histBlock.style.display = 'none';
+  }
+
+  var homeBlock = document.getElementById('d-home-block');
+  currentHomeReadings = p.home_readings || [];
+  currentVisitList = visitsList || p.all_visits || [];
+
+  var toggleWrap = document.getElementById('d-chart-toggle');
+  toggleWrap.style.display = currentVisitList.length > 1 ? 'inline-flex' : 'none';
+  currentChartMode = 'home';
+  document.getElementById('btn-chart-home').classList.add('active');
+  document.getElementById('btn-chart-risk').classList.remove('active');
+
+  if (p.home_readings && p.home_summary) {
+    var hs = p.home_summary;
+    document.getElementById('d-home-summary').innerHTML =
+      '<div><span>متوسط الصائم</span><strong>' + (hs.avg_fasting !== null ? hs.avg_fasting : '-') + '</strong></div>' +
+      '<div><span>متوسط الفاطر</span><strong>' + (hs.avg_post_meal !== null ? hs.avg_post_meal : '-') + '</strong></div>' +
+      '<div><span>أعلى قراءة</span><strong>' + (hs.max_val !== null ? hs.max_val : '-') + '</strong></div>' +
+      '<div><span>أقل قراءة</span><strong>' + (hs.min_val !== null ? hs.min_val : '-') + '</strong></div>';
+
+    if (p.home_readings.length) {
+      document.getElementById('d-home-table-wrap').innerHTML =
+        '<table class="compare-table"><thead><tr><th>التاريخ</th><th>النوع</th><th>القراءة</th><th>ملاحظات</th></tr></thead><tbody>' +
+        p.home_readings.map(function(hr) {
+          return '<tr><td>' + hr.recorded_at + '</td><td>' + hr.reading_type + '</td><td><strong>' + hr.glucose_value + '</strong></td><td>' + (hr.notes || '-') + '</td></tr>';
+        }).join('') +
+        '</tbody></table>';
+    } else {
+      document.getElementById('d-home-table-wrap').innerHTML = '<p class="sub">لا توجد قياسات منزلية مسجلة.</p>';
+    }
+    homeBlock.style.display = 'block';
+    renderTrendChart();
+  } else {
+    if (trendChart) { trendChart.destroy(); trendChart = null; }
+    homeBlock.style.display = 'none';
+  }
+}
+
+function switchChartMode(mode) {
+  currentChartMode = mode;
+  document.getElementById('btn-chart-home').classList.toggle('active', mode === 'home');
+  document.getElementById('btn-chart-risk').classList.toggle('active', mode === 'risk');
+  renderTrendChart();
+}
+
+function renderTrendChart() {
+  var box = document.getElementById('d-chart-box');
+  var emptyEl = document.getElementById('d-chart-empty');
+  if (trendChart) {
+    trendChart.destroy();
+    trendChart = null;
+  }
+
+  if (typeof Chart === 'undefined') {
+    box.style.display = 'none';
+    return;
+  }
+
+  var isDark = document.body.classList.contains('dark-mode');
+  var gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
+  var tickColor = isDark ? '#94A3B8' : '#64748B';
+
+  if (currentChartMode === 'risk') {
+    if (!currentVisitList.length) {
+      box.style.display = 'none';
+      emptyEl.style.display = 'block';
+      return;
+    }
+    box.style.display = 'block';
+    emptyEl.style.display = 'none';
+    var orderedVisits = currentVisitList.slice().reverse();
+    var rLabels = orderedVisits.map(function(v) { return v.created_at.slice(0, 10); });
+    var rValues = orderedVisits.map(function(v) { return v.risk_score; });
+    var rColors = rValues.map(function(v) { return v >= 70 ? '#EF4444' : '#0D9488'; });
+
+    trendChart = new Chart(document.getElementById('d-trend-chart'), {
+      type: 'line',
+      data: {
+        labels: rLabels,
+        datasets: [{
+          label: 'نسبة الخطر (%)',
+          data: rValues,
+          borderColor: '#0D9488',
+          backgroundColor: 'rgba(13, 148, 136, 0.10)',
+          fill: true,
+          tension: 0.3,
+          pointBackgroundColor: rColors,
+          pointBorderColor: '#FFFFFF',
+          pointBorderWidth: 1.5,
+          pointRadius: 4.5
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 11 } } },
+          y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 11 } } }
+        }
+      }
+    });
+    return;
+  }
+
+  if (!currentHomeReadings.length) {
+    box.style.display = 'none';
+    emptyEl.style.display = 'block';
+    return;
+  }
+
+  box.style.display = 'block';
+  emptyEl.style.display = 'none';
+
+  var ordered = currentHomeReadings.slice().reverse();
+  var labels = ordered.map(function(r) { return r.recorded_at.slice(5, 16); });
+  var values = ordered.map(function(r) { return r.glucose_value; });
+  var pointColors = values.map(function(v) { return v >= 180 ? '#EF4444' : '#0D9488'; });
+  var thresholdLine = values.map(function() { return 180; });
+
+  trendChart = new Chart(document.getElementById('d-trend-chart'), {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'السكر (mg/dL)',
+          data: values,
+          borderColor: '#0D9488',
+          backgroundColor: 'rgba(13, 148, 136, 0.10)',
+          fill: true,
+          tension: 0.3,
+          pointBackgroundColor: pointColors,
+          pointBorderColor: '#FFFFFF',
+          pointBorderWidth: 1.5,
+          pointRadius: 4.5
+        },
+        {
+          label: 'حد الارتفاع (180)',
+          data: thresholdLine,
+          borderColor: 'rgba(239, 68, 68, 0.55)',
+          borderDash: [6, 4],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: function(ctx) {
+              if (ctx.datasetIndex === 1) return 'حد الارتفاع: 180 mg/dL';
+              var item = ordered[ctx.dataIndex];
+              return item.glucose_value + ' mg/dL (' + item.reading_type + ') - ' + item.recorded_at;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 11 } } },
+        y: { beginAtZero: false, grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+function selectPatient(id) {
+  selectedId = id;
+  renderQueue();
+  var p = queueData.find(function(x) { return x.id === id; });
+  if (!p) return;
+  if (p.patient_code) {
+    fetch('/api/doctor/patient/' + encodeURIComponent(p.patient_code))
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(data) {
+        if (data) {
+          p.home_readings = data.home_readings;
+          p.home_summary = data.home_summary;
+          p.all_visits = data.visits;
+        }
+        showPatientDetail(p, null);
+      })
+      .catch(function() { showPatientDetail(p, null); });
+  } else {
+    showPatientDetail(p, null);
+  }
+}
+
+function lookupPatient() {
+  var code = document.getElementById('lookup-code').value.trim();
+  var errEl = document.getElementById('lookup-error');
+  errEl.style.display = 'none';
+  if (!code) return;
+  fetch('/api/doctor/patient/' + encodeURIComponent(code))
+    .then(function(r) {
+      if (!r.ok) throw new Error('not_found');
+      return r.json();
+    })
+    .then(function(data) {
+      selectedId = data.latest.id;
+      var p = data.latest;
+      p.previous_visit = data.previous_visit;
+      p.home_readings = data.home_readings;
+      p.home_summary = data.home_summary;
+      showPatientDetail(p, data.visits);
+    })
+    .catch(function() {
+      errEl.textContent = 'لم يتم العثور على مريض برقم الملف #' + code;
+      errEl.style.display = 'block';
+    });
+}
+
+function changeStatus(status) {
+  if (!selectedId) return;
+  fetch('/api/patient/' + selectedId + '/status', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({status: status})
+  }).then(function() { fetchQueue(); });
+}
+
+function sendWhatsAppSummary(e) {
+  if (e) e.preventDefault();
+  if (!currentPatient) return;
+  var errEl = document.getElementById('wa-error');
+  errEl.style.display = 'none';
+
+  var rawPhone = document.getElementById('wa-phone').value.trim();
+  var phone = rawPhone.replace(/[\s\-\(\)\.]/g, '');
+  if (phone.indexOf('+') === 0) phone = phone.slice(1);
+  if (/^01\d{9}$/.test(phone)) phone = '2' + phone;
+  phone = phone.replace(/\D/g, '');
+
+  if (!phone || phone.length < 10) {
+    errEl.textContent = 'يرجى إدخال رقم هاتف صحيح.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  fetch('/api/doctor/patient/' + currentPatient.id + '/phone', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({phone: rawPhone})
+  }).then(function(r) {
+    if (r.ok) {
+      currentPatient.phone = rawPhone;
+      var qMatch = queueData.find(function(x) { return x.id === currentPatient.id; });
+      if (qMatch) qMatch.phone = rawPhone;
+      document.getElementById('d-meta').textContent =
+        'الهاتف: ' + rawPhone + ' | العمر: ' + currentPatient.age + ' سنة | ' + currentPatient.created_at;
+    }
+  }).catch(function() {});
+
+  var labInstructions = {
+    'HbA1c': 'سكر تراكمي HbA1c (لا يشترط الصيام)',
+    'FBS': 'سكر صائم FBS (صيام من 8 إلى 10 ساعات - مسموح بالماء فقط)',
+    '2h-PP': 'سكر فاطر بعد ساعتين 2h-PP (بعد بداية الأكل بساعتين)',
+    'Kidney': 'وظائف كلى (Kidney Function)'
+  };
+
+  var selectedLabs = [];
+  document.querySelectorAll('.wa-lab:checked').forEach(function(cb) {
+    if (labInstructions[cb.value]) selectedLabs.push('\u200F• ' + labInstructions[cb.value]);
+  });
+
+  var codeTag = currentPatient.patient_code ? '#' + currentPatient.patient_code : '#' + currentPatient.id;
+  var lines = [
+    '\u200Fعيادة M7Health - ملخص الزيارة',
+    '\u200F━━━━━━━━━━━━━━━━━━',
+    '\u200Fالاسم: ' + currentPatient.name,
+    '\u200Fرقم الملف: ' + codeTag,
+    '\u200Fنسبة التقييم: ' + currentPatient.risk_score + '%'
+  ];
+
+  if (selectedLabs.length) {
+    lines.push('');
+    lines.push('\u200Fالتحاليل المطلوبة:');
+    selectedLabs.forEach(function(item) { lines.push(item); });
+  }
+
+  var nextDate = document.getElementById('wa-date').value.trim();
+  var note = document.getElementById('wa-note').value.trim();
+  if (nextDate || note) lines.push('');
+  if (nextDate) lines.push('\u200Fميعاد الاستشارة القادمة: ' + nextDate);
+  if (note) lines.push('\u200Fملاحظات الطبيب: ' + note);
+
+  lines.push('\u200F━━━━━━━━━━━━━━━━━━');
+  lines.push('\u200Fيرجى تسجيل قياسات السكر المنزلية عبر حسابك على الموقع قبل الزيارة القادمة.');
+
+  var message = lines.join('\n');
+  var url = 'https://api.whatsapp.com/send?phone=' + phone + '&text=' + encodeURIComponent(message);
+  window.open(url, '_blank');
+}
+
+fetchQueue();
+setInterval(fetchQueue, 10000);
+</script>
+{% endif %}
+</body>
+</html>

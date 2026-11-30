@@ -5,10 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Diabetes Risk Predictor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+
+<div id="splash-screen" class="splash-screen" dir="rtl">
+  <div class="splash-content">
+    <div class="splash-heart-wrap">
+      <svg class="splash-heart" viewBox="0 0 64 64" fill="none">
+        <path d="M32 54C32 54 8 39 8 22.5C8 14.5 14.2 8.5 21.5 8.5C26 8.5 29.8 10.8 32 14.2C34.2 10.8 38 8.5 42.5 8.5C49.8 8.5 56 14.5 56 22.5C56 39 32 54 32 54Z" fill="rgba(13,148,136,0.12)" stroke="#0D9488" stroke-width="2.5" stroke-linejoin="round"/>
+        <path class="splash-ecg" d="M14 31H24L27.5 22L31.5 39L35 27L38 31H50" stroke="#0D9488" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="splash-brand">M7Health</div>
+    <div class="splash-slogan">صحتك أولويتنا</div>
+    <div class="splash-note">ملحوظة: هذا نموذج تجريبي للأغراض التعليمية والبحثية فقط، ولا يُغني عن الاستشارة الطبية المتخصصة.</div>
+  </div>
+</div>
+<script>
+(function(){
+  var s = document.getElementById('splash-screen');
+  if(!s) return;
+  try {
+    if(sessionStorage.getItem('m7_splash_seen')) { s.style.display = 'none'; return; }
+    sessionStorage.setItem('m7_splash_seen', '1');
+  } catch(e){}
+  setTimeout(function(){
+    s.classList.add('splash-hide');
+    setTimeout(function(){ s.style.display = 'none'; }, 450);
+  }, 2200);
+})();
+</script>
 
 <!-- ========== NAVBAR ========== -->
 <nav class="navbar">
@@ -18,22 +46,38 @@
         <rect width="32" height="32" rx="8" fill="#0D9488"/>
         <path d="M6 16h4l2-5 3 10 2-7 2 4h7" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <span class="navbar-title">Diabetes Risk Predictor</span>
+      <span class="navbar-title" data-i18n="brandTitle">Diabetes Risk Predictor</span>
     </div>
     <div class="navbar-links">
-      <a href="#assessment" class="nav-link {% if active_tab != 'history' %}active{% endif %}" onclick="event.preventDefault();switchTab('assessment',this)">Assessment</a>
-      <a href="#insights" class="nav-link" onclick="event.preventDefault();switchTab('insights',this)">Model Insights</a>
+      <a href="#assessment" class="nav-link {% if active_tab != 'history' %}active{% endif %}" onclick="event.preventDefault();switchTab('assessment',this)" data-i18n="navAssessment">Assessment</a>
+      <a href="#insights" class="nav-link" onclick="event.preventDefault();switchTab('insights',this)" data-i18n="navInsights">Model Insights</a>
       {% if session.get('username') %}
-      <a href="#history" class="nav-link {% if active_tab == 'history' %}active{% endif %}" onclick="event.preventDefault();switchTab('history',this)">My History</a>
+      <a href="#history" class="nav-link {% if active_tab == 'history' %}active{% endif %}" onclick="event.preventDefault();switchTab('history',this)" data-i18n="navHistory">My History</a>
+      <a href="{{ url_for('my_readings') }}" class="nav-link" data-i18n="navHomeLog">قياسات السكر المنزلية</a>
       {% endif %}
+      <a href="{{ url_for('checkin') }}" class="nav-clinic-btn" data-i18n="navClinic">Clinic Triage</a>
     </div>
     <div class="navbar-auth">
+      <div class="theme-switch" role="group" aria-label="Language toggle">
+        <button type="button" id="btn-en" class="theme-btn active" onclick="setLang('en')">EN</button>
+        <button type="button" id="btn-ar" class="theme-btn" onclick="setLang('ar')">عربي</button>
+      </div>
+      <div class="theme-switch" role="group" aria-label="Theme toggle">
+        <button type="button" id="btn-light" class="theme-btn active" onclick="setTheme('light')" title="Light Mode">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <span data-i18n="btnLight">Light</span>
+        </button>
+        <button type="button" id="btn-dark" class="theme-btn" onclick="setTheme('dark')" title="Dark Mode">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span data-i18n="btnDark">Dark</span>
+        </button>
+      </div>
       {% if session.get('username') %}
         <span class="user-badge">{{ session['username'] }}</span>
-        <a href="{{ url_for('logout') }}" class="nav-auth-btn">Logout</a>
+        <a href="{{ url_for('logout') }}" class="nav-auth-btn" data-i18n="btnLogout">Logout</a>
       {% else %}
-        <a href="{{ url_for('login') }}" class="nav-auth-btn">Login</a>
-        <a href="{{ url_for('register') }}" class="nav-auth-btn nav-auth-primary">Register</a>
+        <a href="{{ url_for('login') }}" class="nav-auth-btn" data-i18n="btnLogin">Login</a>
+        <a href="{{ url_for('register') }}" class="nav-auth-btn nav-auth-primary" data-i18n="btnRegister">Register</a>
       {% endif %}
     </div>
   </div>
@@ -47,15 +91,13 @@
   <div class="col-left">
     <div class="card card-form">
 
-      <h1 class="form-title">Patient Health Assessment</h1>
+      <h1 class="form-title" data-i18n="formTitle">Patient Health Assessment</h1>
 
       <!-- Pill buttons -->
       <div class="pills">
-        <button type="button" class="pill pill-green" onclick="loadHealthy()">Load Healthy Sample</button>
-        <button type="button" class="pill pill-red" onclick="loadHighRisk()">Load High-Risk Sample</button>
         <button type="button" class="pill pill-outline" onclick="toggleBMI()">
           <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M7 10h6M10 7v6"/></svg>
-          BMI Calculator
+          <span data-i18n="btnBmiCalc">BMI Calculator</span>
         </button>
       </div>
 
@@ -63,14 +105,14 @@
       <div id="bmi-calc" class="bmi-panel hidden">
         <div class="bmi-inner">
           <div class="bmi-field">
-            <label>Height (cm)</label>
+            <label data-i18n="lblHeight">Height (cm)</label>
             <input type="number" id="bmi-h" placeholder="170" step="0.1">
           </div>
           <div class="bmi-field">
-            <label>Weight (kg)</label>
+            <label data-i18n="lblWeight">Weight (kg)</label>
             <input type="number" id="bmi-w" placeholder="70" step="0.1">
           </div>
-          <button type="button" class="pill pill-green" onclick="calcBMI()">Fill BMI</button>
+          <button type="button" class="pill pill-green" onclick="calcBMI()" data-i18n="btnFillBmi">Fill BMI</button>
         </div>
       </div>
 
@@ -84,7 +126,7 @@
           {% for feat in feature_order %}
           {% set m = field_meta[feat] %}
           <div class="field">
-            <span class="field-label">{{ m.label }}</span>
+            <span class="field-label" data-i18n="feat_{{ feat }}">{{ m.label }}</span>
             <div class="field-input-row">
               <span class="field-icon">
                 {% if m.icon == 'baby' %}<svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="5" r="3"/><path d="M5 18v-3a5 5 0 0110 0v3"/></svg>
@@ -99,17 +141,17 @@
               </span>
               <input type="number" id="{{ feat }}" name="{{ feat }}"
                      value="{{ form_values.get(feat, '') }}"
-                     placeholder="0" step="{{ m.step }}"
-                     min="{{ m.min }}" max="{{ m.max }}" required>
+                     placeholder="{{ 'Optional' if feat == 'Insulin' else '0' }}" step="{{ m.step }}"
+                     min="{{ m.min }}" max="{{ m.max }}" {% if feat != 'Insulin' %}required{% endif %}>
               {% if feat == 'BMI' %}<span class="field-unit">kg/m&sup2;</span>
               {% elif m.unit %}<span class="field-unit">{{ m.unit }}</span>{% endif %}
             </div>
-            {% if m.hint %}<span class="field-hint">{{ m.hint }}</span>{% endif %}
+            {% if m.hint %}<span class="field-hint" data-i18n="hint_{{ feat }}">{{ m.hint }}</span>{% endif %}
           </div>
           {% endfor %}
         </div>
 
-        <button type="submit" class="btn-analyze">Analyze Risk &rarr;</button>
+        <button type="submit" class="btn-analyze" data-i18n="btnAnalyze">Analyze Risk &rarr;</button>
       </form>
 
     </div>
@@ -121,9 +163,9 @@
     <!-- Prediction Result Card -->
     <div class="card card-result">
       <div class="result-header">
-        <h2 class="result-title">Prediction Result</h2>
+        <h2 class="result-title" data-i18n="resTitle">Prediction Result</h2>
         {% if result %}
-        <span class="risk-tag" style="background:{{ result.risk_badge_bg }};color:{{ result.risk_badge_color }}">{{ result.risk_level | upper }}</span>
+        <span class="risk-tag" style="background:{{ result.risk_badge_bg }};color:{{ result.risk_badge_color }}" data-i18n="risk_{{ result.risk_key }}">{{ result.risk_level | upper }}</span>
         {% endif %}
       </div>
 
@@ -139,7 +181,7 @@
             </linearGradient>
           </defs>
           <path d="M15 100 A85 85 0 0 1 185 100" fill="none" stroke="url(#gaugeGrad)" stroke-width="16" stroke-linecap="round"/>
-          <text x="100" y="76" text-anchor="middle" font-size="9" font-weight="700" fill="{{ result.risk_color }}">{{ result.risk_level | upper }}</text>
+          <text x="100" y="76" text-anchor="middle" font-size="9" font-weight="700" fill="{{ result.risk_color }}" data-i18n="risk_{{ result.risk_key }}">{{ result.risk_level | upper }}</text>
           <g id="gauge-needle" class="gauge-needle" style="transform-origin: 100px 100px; transform: rotate(-90deg);">
             <polygon points="96,100 100,26 104,100" fill="#0F1E36" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round"/>
           </g>
@@ -147,9 +189,9 @@
         </svg>
       </div>
       <div class="result-big">
-        <span class="result-pct" style="color:{{ result.risk_color }}"><span id="result-pct-num">0.0</span>% &mdash; {{ result.risk_level }}</span>
+        <span class="result-pct" style="color:{{ result.risk_color }}"><span id="result-pct-num">0.0</span>% &mdash; <span data-i18n="risk_{{ result.risk_key }}">{{ result.risk_level }}</span></span>
       </div>
-      <p class="result-summary">{{ result.summary }}</p>
+      <p class="result-summary" data-i18n="sum_{{ result.risk_key }}">{{ result.summary }}</p>
 
       {% else %}
       <!-- Placeholder -->
@@ -160,18 +202,18 @@
         </svg>
       </div>
       <div class="result-big">
-        <span class="result-pct placeholder-color">--% &mdash; Awaiting Input</span>
+        <span class="result-pct placeholder-color" data-i18n="awaitingInput">--% &mdash; Awaiting Input</span>
       </div>
-      <p class="result-summary placeholder-color">Enter patient values and click Analyze Risk to see the prediction.</p>
+      <p class="result-summary placeholder-color" data-i18n="awaitingDesc">Enter patient values and click Analyze Risk to see the prediction.</p>
       {% endif %}
     </div>
 
     <!-- Model Insights Card -->
     <div class="card card-insights" id="insights-card">
-      <h2 class="insights-title">Random Forest Model Insights</h2>
+      <h2 class="insights-title" data-i18n="insightsTitle">Random Forest Model Insights</h2>
       <div class="metrics-pills">
-        <span class="mpill"><strong>{{ (model_info.test_accuracy * 100) | round(1) }}%</strong> Test Accuracy</span>
-        <span class="mpill"><strong>{{ (model_info.cv_mean_accuracy * 100) | round(1) }}%</strong> 5-Fold CV</span>
+        <span class="mpill"><strong>{{ (model_info.test_accuracy * 100) | round(1) }}%</strong> <span data-i18n="lblTestAcc">Test Accuracy</span></span>
+        <span class="mpill"><strong>{{ (model_info.cv_mean_accuracy * 100) | round(1) }}%</strong> <span data-i18n="lblCvAcc">5-Fold CV</span></span>
       </div>
       <div class="imp-bars">
         {% set feat_labels = {'Glucose':'Glucose','BMI':'BMI','Age':'Age','DiabetesPedigreeFunction':'Diabetes Pedigree','Insulin':'Insulin','BloodPressure':'Blood Pressure','Pregnancies':'Pregnancies','SkinThickness':'Skin Thickness'} %}
@@ -336,24 +378,174 @@
 {% endif %}
 
 <!-- ========== FOOTER ========== -->
-<footer class="site-footer">
-  <span class="footer-brand"><span class="footer-monogram">M7</span> M7 Group</span>
+<footer class="team-footer no-print" dir="ltr">
+  <div class="team-footer-inner">
+    <div class="team-footer-head">
+      <div class="team-footer-title-wrap">
+        <span class="footer-monogram">M7</span>
+        <div>
+          <div class="team-footer-title">M7 Team</div>
+          <div class="team-footer-sub">Project Development Team</div>
+        </div>
+      </div>
+      <span class="team-footer-copy">M7Health</span>
+    </div>
+    <div class="team-grid">
+      <div class="team-card team-lead">
+        <div class="team-name">Malek Yahia El-Sayed Yassin</div>
+        <span class="team-role-badge">Team Leader &amp; Full-Stack Developer</span>
+      </div>
+      <div class="team-card">
+        <div class="team-name">Adham Ibrahim Hussein</div>
+        <div class="team-role">ML &amp; Data Science Engineer</div>
+      </div>
+      <div class="team-card">
+        <div class="team-name">Mohamed Abdelfattah Rizk</div>
+        <div class="team-role">Frontend &amp; UI/UX Developer</div>
+      </div>
+      <div class="team-card">
+        <div class="team-name">Mostafa Mohamed Mostafa</div>
+        <div class="team-role">Research &amp; Data Preparation</div>
+      </div>
+    </div>
+  </div>
 </footer>
 
 <script>
+function setTheme(mode){
+  var isDark = (mode === 'dark');
+  document.body.classList.toggle('dark-mode', isDark);
+  var bl = document.getElementById('btn-light');
+  var bd = document.getElementById('btn-dark');
+  if(bl && bd){
+    bl.classList.toggle('active', !isDark);
+    bd.classList.toggle('active', isDark);
+  }
+  try { localStorage.setItem('m7-theme', mode); } catch(e){}
+}
+var I18N = {
+  en: {
+    brandTitle: 'Diabetes Risk Predictor',
+    navAssessment: 'Assessment',
+    navInsights: 'Model Insights',
+    navHistory: 'My History',
+    navHomeLog: 'Home Readings',
+    navClinic: 'Clinic Triage',
+    btnLight: 'Light',
+    btnDark: 'Dark',
+    btnLogin: 'Login',
+    btnRegister: 'Register',
+    btnLogout: 'Logout',
+    formTitle: 'Patient Health Assessment',
+    btnBmiCalc: 'BMI Calculator',
+    lblHeight: 'Height (cm)',
+    lblWeight: 'Weight (kg)',
+    btnFillBmi: 'Fill BMI',
+    btnAnalyze: 'Analyze Risk →',
+    resTitle: 'Prediction Result',
+    awaitingInput: '--% — Awaiting Input',
+    awaitingDesc: 'Enter patient values and click Analyze Risk to see the prediction.',
+    insightsTitle: 'Random Forest Model Insights',
+    lblTestAcc: 'Test Accuracy',
+    lblCvAcc: '5-Fold CV',
+    feat_Pregnancies: 'Pregnancies',
+    feat_Glucose: 'Glucose',
+    feat_BloodPressure: 'Blood Pressure',
+    feat_SkinThickness: 'Skin Thickness',
+    feat_Insulin: 'Insulin',
+    feat_BMI: 'BMI',
+    feat_DiabetesPedigreeFunction: 'Diabetes Pedigree',
+    feat_Age: 'Age',
+    hint_Pregnancies: '0-17 (0 for males)',
+    hint_Glucose: '70-99 normal',
+    hint_BloodPressure: '60-80 normal',
+    hint_SkinThickness: '10-50 typical',
+    hint_Insulin: '15-276 typical',
+    hint_BMI: '18.5-24.9 normal',
+    hint_DiabetesPedigreeFunction: 'genetic history',
+    risk_low: 'Low Risk',
+    risk_mod: 'Moderate Risk',
+    risk_high: 'High Risk',
+    sum_low: 'Based on the provided metrics, this patient has a low probability of diabetes. Maintain healthy lifestyle habits.',
+    sum_mod: 'Based on the provided metrics, this patient has a moderate probability of diabetes. Consider lifestyle changes and regular monitoring.',
+    sum_high: 'Based on the provided metrics, this patient has a high probability of diabetes. Medical consultation is strongly recommended.'
+  },
+  ar: {
+    brandTitle: 'مؤشر التنبؤ بالسكري',
+    navAssessment: 'التقييم الطبي',
+    navInsights: 'تحليلات النموذج',
+    navHistory: 'سجل الفحوصات',
+    navHomeLog: 'قياسات السكر المنزلية',
+    navClinic: 'نظام العيادة',
+    btnLight: 'نهاري',
+    btnDark: 'ليلي',
+    btnLogin: 'دخول',
+    btnRegister: 'حساب جديد',
+    btnLogout: 'خروج',
+    formTitle: 'التقييم الصحي للمريض',
+    btnBmiCalc: 'حاسبة BMI',
+    lblHeight: 'الطول (سم)',
+    lblWeight: 'الوزن (كجم)',
+    btnFillBmi: 'حساب BMI',
+    btnAnalyze: 'تحليل المخاطر ←',
+    resTitle: 'نتيجة التوقع',
+    awaitingInput: '--% — في انتظار البيانات',
+    awaitingDesc: 'أدخل القياسات واضغط على تحليل المخاطر لعرض النتيجة.',
+    insightsTitle: 'أداء نموذج Random Forest',
+    lblTestAcc: 'دقة الاختبار',
+    lblCvAcc: 'التحقق 5-Fold',
+    feat_Pregnancies: 'مرات الحمل',
+    feat_Glucose: 'سكر الدم',
+    feat_BloodPressure: 'ضغط الدم',
+    feat_SkinThickness: 'سماكة الجلد',
+    feat_Insulin: 'الإنسولين',
+    feat_BMI: 'مؤشر كتلة الجسم',
+    feat_DiabetesPedigreeFunction: 'معامل الوراثة',
+    feat_Age: 'العمر',
+    hint_Pregnancies: '0-17 (0 للذكور)',
+    hint_Glucose: '70-99 طبيعي',
+    hint_BloodPressure: '60-80 طبيعي',
+    hint_SkinThickness: '10-50 معتاد',
+    hint_Insulin: '15-276 معتاد',
+    hint_BMI: '18.5-24.9 طبيعي',
+    hint_DiabetesPedigreeFunction: 'التاريخ الوراثي',
+    risk_low: 'خطورة منخفضة',
+    risk_mod: 'خطورة متوسطة',
+    risk_high: 'خطورة عالية',
+    sum_low: 'بناءً على المؤشرات المدخلة، احتمال الإصابة بالسكري منخفض. حافظ على نمط حياة صحي.',
+    sum_mod: 'بناءً على المؤشرات المدخلة، احتمال الإصابة بالسكري متوسط. يُنصح بالمتابعة الدورية وتحسين نمط الحياة.',
+    sum_high: 'بناءً على المؤشرات المدخلة، احتمال الإصابة بالسكري مرتفع. يُنصح بمراجعة الطبيب قريباً.'
+  }
+};
+function setLang(lang){
+  var isAr = (lang === 'ar');
+  document.documentElement.lang = isAr ? 'ar' : 'en';
+  document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+  document.body.classList.toggle('rtl-mode', isAr);
+  var be = document.getElementById('btn-en');
+  var ba = document.getElementById('btn-ar');
+  if(be && ba){
+    be.classList.toggle('active', !isAr);
+    ba.classList.toggle('active', isAr);
+  }
+  var dict = I18N[lang] || I18N.en;
+  document.querySelectorAll('[data-i18n]').forEach(function(el){
+    var key = el.getAttribute('data-i18n');
+    if(dict[key]) el.textContent = dict[key];
+  });
+  try { localStorage.setItem('m7-lang', lang); } catch(e){}
+}
+(function(){
+  try {
+    if(localStorage.getItem('m7-theme') === 'dark') setTheme('dark');
+    if(localStorage.getItem('m7-lang') === 'ar') setLang('ar');
+  } catch(e){}
+})();
 function switchTab(name, el){
   document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });
   document.querySelectorAll('.nav-link').forEach(function(a){ a.classList.remove('active'); });
   document.getElementById('panel-' + name).classList.add('active');
   if(el) el.classList.add('active');
-}
-function loadHealthy(){
-  var v={Pregnancies:0,Glucose:85,BloodPressure:70,SkinThickness:20,Insulin:79,BMI:24.3,DiabetesPedigreeFunction:0.351,Age:31};
-  for(var k in v) document.getElementById(k).value=v[k];
-}
-function loadHighRisk(){
-  var v={Pregnancies:8,Glucose:183,BloodPressure:64,SkinThickness:29,Insulin:200,BMI:36.6,DiabetesPedigreeFunction:1.418,Age:50};
-  for(var k in v) document.getElementById(k).value=v[k];
 }
 function toggleBMI(){document.getElementById('bmi-calc').classList.toggle('hidden')}
 function calcBMI(){
