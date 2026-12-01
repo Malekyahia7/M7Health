@@ -5,17 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Diabetes Risk Predictor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
 
 <div id="splash-screen" class="splash-screen" dir="rtl">
   <div class="splash-content">
-    <div class="splash-heart-wrap">
-      <svg class="splash-heart" viewBox="0 0 64 64" fill="none">
-        <path d="M32 54C32 54 8 39 8 22.5C8 14.5 14.2 8.5 21.5 8.5C26 8.5 29.8 10.8 32 14.2C34.2 10.8 38 8.5 42.5 8.5C49.8 8.5 56 14.5 56 22.5C56 39 32 54 32 54Z" fill="rgba(13,148,136,0.12)" stroke="#0D9488" stroke-width="2.5" stroke-linejoin="round"/>
-        <path class="splash-ecg" d="M14 31H24L27.5 22L31.5 39L35 27L38 31H50" stroke="#0D9488" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <div class="splash-ecg-wrap" dir="ltr">
+      <svg class="splash-ecg-svg" viewBox="0 0 280 70" fill="none">
+        <path class="splash-ecg-trace" d="M6 38H74L88 38L98 22L110 56L124 10L138 52L148 38L164 38L172 30L180 38H274" stroke="#10B981" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </div>
     <div class="splash-brand">M7Health</div>
@@ -25,6 +24,7 @@
 </div>
 <script>
 (function(){
+  try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
   var s = document.getElementById('splash-screen');
   if(!s) return;
   try {
@@ -33,8 +33,8 @@
   } catch(e){}
   setTimeout(function(){
     s.classList.add('splash-hide');
-    setTimeout(function(){ s.style.display = 'none'; }, 450);
-  }, 2200);
+    setTimeout(function(){ s.style.display = 'none'; }, 500);
+  }, 2850);
 })();
 </script>
 
@@ -48,7 +48,7 @@
       </svg>
       <span class="navbar-title" data-i18n="brandTitle">Diabetes Risk Predictor</span>
     </div>
-    <div class="navbar-links">
+    <div class="navbar-links nav-segmented">
       <a href="#assessment" class="nav-link {% if active_tab != 'history' %}active{% endif %}" onclick="event.preventDefault();switchTab('assessment',this)" data-i18n="navAssessment">Assessment</a>
       <a href="#insights" class="nav-link" onclick="event.preventDefault();switchTab('insights',this)" data-i18n="navInsights">Model Insights</a>
       {% if session.get('username') %}
@@ -58,18 +58,16 @@
       <a href="{{ url_for('checkin') }}" class="nav-clinic-btn" data-i18n="navClinic">Clinic Triage</a>
     </div>
     <div class="navbar-auth">
-      <div class="theme-switch" role="group" aria-label="Language toggle">
+      <div class="theme-switch lang-switch" role="group" aria-label="Language toggle">
         <button type="button" id="btn-en" class="theme-btn active" onclick="setLang('en')">EN</button>
-        <button type="button" id="btn-ar" class="theme-btn" onclick="setLang('ar')">عربي</button>
+        <button type="button" id="btn-ar" class="theme-btn" onclick="setLang('ar')">AR</button>
       </div>
-      <div class="theme-switch" role="group" aria-label="Theme toggle">
-        <button type="button" id="btn-light" class="theme-btn active" onclick="setTheme('light')" title="Light Mode">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-          <span data-i18n="btnLight">Light</span>
+      <div class="theme-switch icon-switch" role="group" aria-label="Theme toggle">
+        <button type="button" id="btn-light" class="theme-btn theme-icon-btn active" onclick="setTheme('light')" title="Light Mode" aria-label="Light Mode">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
         </button>
-        <button type="button" id="btn-dark" class="theme-btn" onclick="setTheme('dark')" title="Dark Mode">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          <span data-i18n="btnDark">Dark</span>
+        <button type="button" id="btn-dark" class="theme-btn theme-icon-btn" onclick="setTheme('dark')" title="Dark Mode" aria-label="Dark Mode">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         </button>
       </div>
       {% if session.get('username') %}
@@ -93,26 +91,18 @@
 
       <h1 class="form-title" data-i18n="formTitle">Patient Health Assessment</h1>
 
-      <!-- Pill buttons -->
-      <div class="pills">
-        <button type="button" class="pill pill-outline" onclick="toggleBMI()">
-          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M7 10h6M10 7v6"/></svg>
-          <span data-i18n="btnBmiCalc">BMI Calculator</span>
-        </button>
-      </div>
-
-      <!-- BMI calculator (hidden) -->
+      <!-- BMI calculator (hidden by default, toggled from BMI label) -->
       <div id="bmi-calc" class="bmi-panel hidden">
         <div class="bmi-inner">
           <div class="bmi-field">
             <label data-i18n="lblHeight">Height (cm)</label>
-            <input type="number" id="bmi-h" placeholder="170" step="0.1">
+            <input type="number" id="bmi-h" placeholder="170" step="0.1" oninput="calcBMI(true)">
           </div>
           <div class="bmi-field">
             <label data-i18n="lblWeight">Weight (kg)</label>
-            <input type="number" id="bmi-w" placeholder="70" step="0.1">
+            <input type="number" id="bmi-w" placeholder="70" step="0.1" oninput="calcBMI(true)">
           </div>
-          <button type="button" class="pill pill-green" onclick="calcBMI()" data-i18n="btnFillBmi">Fill BMI</button>
+          <button type="button" class="pill pill-green" onclick="calcBMI(false)" data-i18n="btnFillBmi">Fill BMI</button>
         </div>
       </div>
 
@@ -126,7 +116,12 @@
           {% for feat in feature_order %}
           {% set m = field_meta[feat] %}
           <div class="field">
-            <span class="field-label" data-i18n="feat_{{ feat }}">{{ m.label }}</span>
+            <div class="field-label-row">
+              <span class="field-label" data-i18n="feat_{{ feat }}">{{ m.label }}</span>
+              {% if feat == 'BMI' %}
+              <button type="button" class="bmi-inline-btn" onclick="toggleBMI()" data-i18n="btnBmiCalc">BMI Calculator</button>
+              {% endif %}
+            </div>
             <div class="field-input-row">
               <span class="field-icon">
                 {% if m.icon == 'baby' %}<svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="5" r="3"/><path d="M5 18v-3a5 5 0 0110 0v3"/></svg>
@@ -150,6 +145,37 @@
           </div>
           {% endfor %}
         </div>
+
+        <details class="optional-box">
+          <summary data-i18n="optInputsTitle">Optional Clinical Inputs</summary>
+          <div class="fields-grid optional-grid">
+            <div class="field">
+              <div class="field-label-row">
+                <span class="field-label" data-i18n="feat_SkinThickness">Skin Thickness</span>
+              </div>
+              <div class="field-input-row">
+                <span class="field-icon"><svg viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="3" width="14" height="14" rx="3"/></svg></span>
+                <input type="number" id="SkinThickness" name="SkinThickness"
+                       value="{{ request.form.get('SkinThickness', '') }}"
+                       placeholder="Optional" step="1" min="0" max="100">
+                <span class="field-unit">mm</span>
+              </div>
+              <span class="field-hint" data-i18n="hint_SkinThickness">10-50 typical</span>
+            </div>
+            <div class="field">
+              <div class="field-label-row">
+                <span class="field-label" data-i18n="feat_DiabetesPedigreeFunction">Diabetes Pedigree Function</span>
+              </div>
+              <div class="field-input-row">
+                <span class="field-icon"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M7 2v16M13 2v16M7 5h6M7 10h6M7 15h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></span>
+                <input type="number" id="DiabetesPedigreeFunction" name="DiabetesPedigreeFunction"
+                       value="{{ request.form.get('DiabetesPedigreeFunction', '') }}"
+                       placeholder="Optional" step="0.001" min="0" max="3">
+              </div>
+              <span class="field-hint" data-i18n="hint_DiabetesPedigreeFunction">0.08-2.42</span>
+            </div>
+          </div>
+        </details>
 
         <button type="submit" class="btn-analyze" data-i18n="btnAnalyze">Analyze Risk &rarr;</button>
       </form>
@@ -208,30 +234,160 @@
       {% endif %}
     </div>
 
-    <!-- Model Insights Card -->
-    <div class="card card-insights" id="insights-card">
-      <h2 class="insights-title" data-i18n="insightsTitle">Random Forest Model Insights</h2>
-      <div class="metrics-pills">
-        <span class="mpill"><strong>{{ (model_info.test_accuracy * 100) | round(1) }}%</strong> <span data-i18n="lblTestAcc">Test Accuracy</span></span>
-        <span class="mpill"><strong>{{ (model_info.cv_mean_accuracy * 100) | round(1) }}%</strong> <span data-i18n="lblCvAcc">5-Fold CV</span></span>
-      </div>
-      <div class="imp-bars">
-        {% set feat_labels = {'Glucose':'Glucose','BMI':'BMI','Age':'Age','DiabetesPedigreeFunction':'Diabetes Pedigree','Insulin':'Insulin','BloodPressure':'Blood Pressure','Pregnancies':'Pregnancies','SkinThickness':'Skin Thickness'} %}
-        {% set top_val = model_info.feature_importances.values() | list | first %}
-        {% for feat, imp in model_info.feature_importances.items() %}
-        {% if loop.index <= 4 %}
-        <div class="imp-row">
-          <span class="imp-label">{{ feat_labels.get(feat, feat) }}</span>
-          <div class="imp-track"><div class="imp-fill" style="width:{{ (imp / top_val * 100) | round(1) }}%"></div></div>
-          <span class="imp-val">{{ (imp * 100) | round(1) }}%</span>
+    <!-- Anatomical Body Risk Map (Explainable AI) Card -->
+    <div class="card card-brm" id="brm-card">
+      <h2 class="insights-title" data-i18n="bodyMapTitle">Body Risk Map</h2>
+      <div class="brm-grid">
+        <div class="brm-svg-wrap" dir="ltr">
+          <svg class="brm-svg" viewBox="0 0 210 250" fill="none">
+            <defs>
+              <filter id="organGlow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="3.2" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+            <!-- Translucent medical torso/body silhouette -->
+            <circle cx="90" cy="30" r="17" class="brm-body"/>
+            <path d="M56 62C56 54 68 50 90 50C112 50 124 54 124 62L134 118C135 124 127 128 123 122L116 84L114 146L118 228C118 234 108 236 106 228L94 162H86L74 228C72 236 62 234 62 228L66 146L64 84L57 122C53 128 45 124 46 118L56 62Z" class="brm-body"/>
+
+            <!-- 1. Heart (upper-left chest) -> Blood Pressure -->
+            <g id="spot-heart" class="brm-spot brm-organ" data-spot="heart">
+              <path class="organ-shape" d="M100 92C100 92 91 86 91 80C91 76.5 93.8 74 97 74C98.8 74 100 75 100 75C100 75 101.2 74 103 74C106.2 74 109 76.5 109 80C109 86 100 92 100 92Z"/>
+            </g>
+
+            <!-- 2. Pancreas (elongated gland across upper abdomen) -> Glucose & Insulin -->
+            <g id="spot-pancreas" class="brm-spot brm-organ" data-spot="pancreas">
+              <path class="organ-shape" d="M72 117C72 112 78 109 86 111C94 113 103 110 107 113C110 115 108 119 102 120C93 121 82 123 75 121C72.5 120 72 118.5 72 117Z"/>
+            </g>
+
+            <!-- 3. Metabolic Waist Ring (elliptical indicator) -> BMI -->
+            <g id="spot-torso" class="brm-spot brm-organ" data-spot="torso">
+              <ellipse class="organ-ring" cx="90" cy="144" rx="28" ry="8"/>
+            </g>
+
+            <!-- 4. Upper-Arm Highlight (bracket/zone on arm) -> Skin Thickness -->
+            <g id="spot-arm" class="brm-spot brm-organ" data-spot="arm" style="display:none;">
+              <rect class="organ-shape" x="45" y="92" width="12" height="24" rx="4"/>
+              <path class="organ-bracket" d="M41 96H38V112H41" fill="none"/>
+            </g>
+
+            <!-- 5. DNA Double-Helix beside body -> Diabetes Pedigree -->
+            <g id="spot-dna" class="brm-spot brm-organ" data-spot="dna" style="display:none;">
+              <path class="organ-dna" d="M148 44C156 48 156 54 148 58C140 62 140 68 148 72M158 44C150 48 150 54 158 58C166 62 166 68 158 72M149 48H157M149 58H157M149 68H157" fill="none" stroke-width="2" stroke-linecap="round"/>
+            </g>
+
+            <!-- Leader line for #1 highlighted organ -->
+            <g id="brm-leader" class="brm-leader" style="display:none;">
+              <polyline id="brm-leader-line" points="" fill="none" stroke="#EF4444" stroke-width="1.3" stroke-dasharray="3 2"/>
+              <rect id="brm-leader-bg" x="128" y="10" width="76" height="20" rx="6" fill="#0F172A"/>
+              <text id="brm-leader-text" x="166" y="23" text-anchor="middle" font-size="9" font-weight="600" fill="#FFFFFF"></text>
+            </g>
+          </svg>
+          <div id="brm-tooltip" class="brm-tooltip" style="display:none;"></div>
         </div>
-        {% endif %}
-        {% endfor %}
+
+        <div class="brm-breakdown">
+          {% if result %}
+          <div id="brm-primary" class="brm-primary"></div>
+          <div id="brm-bars" class="imp-bars"></div>
+          {% else %}
+          <div class="brm-idle-box">
+            <p class="brm-hint" data-i18n="bodyMapIdle">Enter patient data to scan</p>
+          </div>
+          {% endif %}
+        </div>
       </div>
     </div>
 
   </div>
 </main>
+
+{% if result %}
+<!-- Full-width What-If Risk Simulator -->
+<section class="sim-section" id="sim-section">
+  <div class="card sim-card">
+    <div class="sim-head">
+      <div>
+        <h2 class="insights-title" style="margin-bottom:2px;" data-i18n="simTitle">What-If Risk Simulator</h2>
+        <p class="card-sub" style="margin-bottom:0;" data-i18n="simSub">Adjust key lifestyle metrics to simulate how risk changes.</p>
+      </div>
+      <div class="sim-goals">
+        <button type="button" class="pill pill-green" onclick="applySimGoal('glucose')" data-i18n="simGoalGlu">Normal Glucose</button>
+        <button type="button" class="pill pill-teal" onclick="applySimGoal('bmi15')" data-i18n="simGoalBmi">BMI -15%</button>
+        <button type="button" class="pill pill-outline" onclick="applySimGoal('optimal')" data-i18n="simGoalOpt">Optimal Lifestyle</button>
+        <button type="button" class="pill pill-outline" onclick="applySimGoal('reset')" data-i18n="simReset">Reset</button>
+      </div>
+    </div>
+
+    <div class="sim-grid">
+      <!-- Left: 3 Interactive Sliders -->
+      <div class="sim-controls">
+        <div class="sim-slider-group">
+          <div class="sim-slider-top">
+            <span class="field-label" data-i18n="feat_Glucose">Glucose</span>
+            <span class="sim-val-badge"><span id="sim-val-glu">{{ form_values['Glucose'] }}</span> <span class="field-unit" dir="ltr">mg/dL</span></span>
+          </div>
+          <div class="sim-track-wrap" dir="ltr">
+            <div class="sim-normal-zone" style="left:10%;width:14.5%;"></div>
+            <div id="sim-pin-glu" class="sim-base-pin"></div>
+            <input type="range" id="sim-glu" class="sim-range" min="50" max="250" step="1" value="{{ [250, [50, form_values['Glucose']] | max] | min }}" oninput="updateSimulator()">
+          </div>
+        </div>
+
+        <div class="sim-slider-group">
+          <div class="sim-slider-top">
+            <span class="field-label" data-i18n="feat_BMI">BMI</span>
+            <span class="sim-val-badge"><span id="sim-val-bmi">{{ form_values['BMI'] }}</span> <span class="field-unit" dir="ltr">kg/m&sup2;</span></span>
+          </div>
+          <div class="sim-track-wrap" dir="ltr">
+            <div class="sim-normal-zone" style="left:10%;width:18.3%;"></div>
+            <div id="sim-pin-bmi" class="sim-base-pin"></div>
+            <input type="range" id="sim-bmi" class="sim-range" min="15" max="50" step="0.1" value="{{ [50, [15, form_values['BMI']] | max] | min }}" oninput="updateSimulator()">
+          </div>
+        </div>
+
+        <div class="sim-slider-group">
+          <div class="sim-slider-top">
+            <span class="field-label" data-i18n="feat_BloodPressure">Blood Pressure</span>
+            <span class="sim-val-badge"><span id="sim-val-bp">{{ form_values['BloodPressure'] }}</span> <span class="field-unit" dir="ltr">mmHg</span></span>
+          </div>
+          <div class="sim-track-wrap" dir="ltr">
+            <div class="sim-normal-zone" style="left:20%;width:20%;"></div>
+            <div id="sim-pin-bp" class="sim-base-pin"></div>
+            <input type="range" id="sim-bp" class="sim-range" min="40" max="140" step="1" value="{{ [140, [40, form_values['BloodPressure']] | max] | min }}" oninput="updateSimulator()">
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Live Simulated Gauge -->
+      <div class="sim-gauge-col">
+        <svg class="gauge" viewBox="0 0 200 115">
+          <defs>
+            <linearGradient id="simGaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#10B981"/>
+              <stop offset="48%" stop-color="#F59E0B"/>
+              <stop offset="100%" stop-color="#EF4444"/>
+            </linearGradient>
+          </defs>
+          <path d="M15 100 A85 85 0 0 1 185 100" fill="none" stroke="url(#simGaugeGrad)" stroke-width="16" stroke-linecap="round"/>
+          <g id="sim-needle" class="gauge-needle" style="transform-origin:100px 100px;transform:rotate(-90deg);">
+            <polygon points="96,100 100,26 104,100" fill="#0F1E36" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round"/>
+          </g>
+          <circle cx="100" cy="100" r="6" fill="#0F1E36" stroke="#FFFFFF" stroke-width="2"/>
+        </svg>
+        <div class="sim-score-row">
+          <span id="sim-pct" class="sim-pct">{{ result.probability }}%</span>
+          <span id="sim-delta" class="sim-delta sim-delta-flat">Baseline</span>
+        </div>
+        <p id="sim-msg" class="sim-msg"></p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
 </div>
 
 <!-- ========== TAB 2: MODEL PERFORMANCE & INSIGHTS ========== -->
@@ -397,15 +553,14 @@
       </div>
       <div class="team-card">
         <div class="team-name">Adham Ibrahim Hussein</div>
-        <div class="team-role">ML &amp; Data Science Engineer</div>
+        <div class="team-role">Penetration Tester</div>
       </div>
-      <div class="team-card">
+      <div class="team-card" style="justify-content:center;">
         <div class="team-name">Mohamed Abdelfattah Rizk</div>
-        <div class="team-role">Frontend &amp; UI/UX Developer</div>
       </div>
       <div class="team-card">
         <div class="team-name">Mostafa Mohamed Mostafa</div>
-        <div class="team-role">Research &amp; Data Preparation</div>
+        <div class="team-role">Researcher</div>
       </div>
     </div>
   </div>
@@ -441,6 +596,7 @@ var I18N = {
     lblHeight: 'Height (cm)',
     lblWeight: 'Weight (kg)',
     btnFillBmi: 'Fill BMI',
+    optInputsTitle: 'Optional Clinical Inputs',
     btnAnalyze: 'Analyze Risk →',
     resTitle: 'Prediction Result',
     awaitingInput: '--% — Awaiting Input',
@@ -468,7 +624,15 @@ var I18N = {
     risk_high: 'High Risk',
     sum_low: 'Based on the provided metrics, this patient has a low probability of diabetes. Maintain healthy lifestyle habits.',
     sum_mod: 'Based on the provided metrics, this patient has a moderate probability of diabetes. Consider lifestyle changes and regular monitoring.',
-    sum_high: 'Based on the provided metrics, this patient has a high probability of diabetes. Medical consultation is strongly recommended.'
+    sum_high: 'Based on the provided metrics, this patient has a high probability of diabetes. Medical consultation is strongly recommended.',
+    bodyMapTitle: 'Body Risk Map',
+    bodyMapIdle: 'Enter patient data to scan',
+    simTitle: 'What-If Risk Simulator',
+    simSub: 'Adjust key lifestyle metrics to simulate how risk changes.',
+    simGoalGlu: 'Normal Glucose',
+    simGoalBmi: 'BMI -15%',
+    simGoalOpt: 'Optimal Lifestyle',
+    simReset: 'Reset'
   },
   ar: {
     brandTitle: 'مؤشر التنبؤ بالسكري',
@@ -487,6 +651,7 @@ var I18N = {
     lblHeight: 'الطول (سم)',
     lblWeight: 'الوزن (كجم)',
     btnFillBmi: 'حساب BMI',
+    optInputsTitle: 'مدخلات إضافية (اختياري)',
     btnAnalyze: 'تحليل المخاطر ←',
     resTitle: 'نتيجة التوقع',
     awaitingInput: '--% — في انتظار البيانات',
@@ -514,7 +679,15 @@ var I18N = {
     risk_high: 'خطورة عالية',
     sum_low: 'بناءً على المؤشرات المدخلة، احتمال الإصابة بالسكري منخفض. حافظ على نمط حياة صحي.',
     sum_mod: 'بناءً على المؤشرات المدخلة، احتمال الإصابة بالسكري متوسط. يُنصح بالمتابعة الدورية وتحسين نمط الحياة.',
-    sum_high: 'بناءً على المؤشرات المدخلة، احتمال الإصابة بالسكري مرتفع. يُنصح بمراجعة الطبيب قريباً.'
+    sum_high: 'بناءً على المؤشرات المدخلة، احتمال الإصابة بالسكري مرتفع. يُنصح بمراجعة الطبيب قريباً.',
+    bodyMapTitle: 'خريطة المخاطر بالجسم',
+    bodyMapIdle: 'أدخل بيانات المريض لعرض الفحص التشريحي',
+    simTitle: 'محاكاة تقليل المخاطر (What-If)',
+    simSub: 'حرّك المؤشرات لمعرفة تأثير تحسين نمط الحياة على نسبة الخطر.',
+    simGoalGlu: 'سكر طبيعي',
+    simGoalBmi: 'تقليل BMI 15%',
+    simGoalOpt: 'أفضل نمط حياة',
+    simReset: 'إعادة ضبط'
   }
 };
 function setLang(lang){
@@ -534,6 +707,8 @@ function setLang(lang){
     if(dict[key]) el.textContent = dict[key];
   });
   try { localStorage.setItem('m7-lang', lang); } catch(e){}
+  if(typeof renderBodyRiskMap === 'function') renderBodyRiskMap();
+  if(typeof updateSimulator === 'function') updateSimulator();
 }
 (function(){
   try {
@@ -548,9 +723,12 @@ function switchTab(name, el){
   if(el) el.classList.add('active');
 }
 function toggleBMI(){document.getElementById('bmi-calc').classList.toggle('hidden')}
-function calcBMI(){
+function calcBMI(liveOnly){
   var h=parseFloat(document.getElementById('bmi-h').value)/100,w=parseFloat(document.getElementById('bmi-w').value);
-  if(h>0&&w>0){document.getElementById('BMI').value=(w/(h*h)).toFixed(1);document.getElementById('bmi-calc').classList.add('hidden')}
+  if(h>0&&w>0){
+    document.getElementById('BMI').value=(w/(h*h)).toFixed(1);
+    if(!liveOnly) document.getElementById('bmi-calc').classList.add('hidden');
+  }
 }
 {% if result %}
 (function(){
@@ -582,6 +760,249 @@ function calcBMI(){
     requestAnimationFrame(step);
   }
 })();
+
+var brmInputs = {{ form_values | tojson }};
+var brmProvidedSkin = {{ 'true' if request.form.get('SkinThickness', '').strip() else 'false' }};
+var brmProvidedDpf = {{ 'true' if request.form.get('DiabetesPedigreeFunction', '').strip() else 'false' }};
+
+function renderBodyRiskMap() {
+  var lang = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+  var dict = I18N[lang] || I18N.en;
+
+  var specs = [
+    { key: 'Glucose', weight: 25.1, normalMax: 99, range: '70-99 mg/dL', spot: 'pancreas', active: true,
+      organEn: 'Pancreas', organAr: 'البنكرياس',
+      reasonEn: 'Elevated blood glucose indicates insulin resistance or reduced pancreatic response.',
+      reasonAr: 'ارتفاع سكر الدم يشير إلى مقاومة الإنسولين أو إجهاد البنكرياس.' },
+    { key: 'BMI', weight: 16.7, normalMax: 24.9, range: '18.5-24.9 kg/m²', spot: 'torso', active: true,
+      organEn: 'Metabolic Waist', organAr: 'محيط الأيض (BMI)',
+      reasonEn: 'Higher body mass increases visceral fat and metabolic insulin resistance.',
+      reasonAr: 'زيادة مؤشر كتلة الجسم ترفع مقاومة الأنسجة للإنسولين.' },
+    { key: 'Age', weight: 13.5, normalMax: 45, range: '21-45 yrs', spot: null, active: true,
+      organEn: 'Age Factor', organAr: 'عامل العمر',
+      reasonEn: 'Advancing age gradually reduces beta-cell efficiency and glucose tolerance.',
+      reasonAr: 'تقدم العمر يقلل تدريجياً من كفاءة استهلاك الجسم للجلوكوز.' },
+    { key: 'DiabetesPedigreeFunction', weight: 11.9, normalMax: 0.5, range: '0.08-0.50', spot: 'dna', active: brmProvidedDpf,
+      organEn: 'Genetic DNA', organAr: 'العامل الوراثي',
+      reasonEn: 'Family genetic predisposition raises baseline metabolic risk.',
+      reasonAr: 'الاستعداد الوراثي العائلي يرفع احتمالية الإصابة بالسكري.' },
+    { key: 'Insulin', weight: 9.6, normalMax: 166, range: '16-166 µU/mL', spot: 'pancreas', active: true,
+      organEn: 'Pancreas', organAr: 'البنكرياس',
+      reasonEn: 'Abnormal insulin levels reflect compensatory pancreatic stress.',
+      reasonAr: 'تغير مستوى الإنسولين يعكس زيادة الجهد على البنكرياس.' },
+    { key: 'BloodPressure', weight: 8.4, normalMax: 80, range: '60-80 mmHg', spot: 'heart', active: true,
+      organEn: 'Heart & Vessels', organAr: 'القلب والأوعية',
+      reasonEn: 'Elevated blood pressure often accompanies metabolic syndrome.',
+      reasonAr: 'ارتفاع ضغط الدم يرتبط غالباً بمتلازمة التمثيل الغذائي.' },
+    { key: 'Pregnancies', weight: 7.9, normalMax: 3, range: '0-3', spot: null, active: true,
+      organEn: 'Pregnancy History', organAr: 'سجل الحمل',
+      reasonEn: 'Multiple pregnancies can increase long-term insulin resistance.',
+      reasonAr: 'تعدد مرات الحمل قد يزيد من مقاومة الإنسولين مستقبلاً.' },
+    { key: 'SkinThickness', weight: 6.9, normalMax: 35, range: '10-35 mm', spot: 'arm', active: brmProvidedSkin,
+      organEn: 'Upper Arm Fold', organAr: 'ثنية الذراع',
+      reasonEn: 'Triceps skinfold thickness correlates with subcutaneous fat levels.',
+      reasonAr: 'زيادة سماكة الجلد تعكس ارتفاع نسبة الدهون تحت الجلد.' }
+  ];
+
+  var armEl = document.getElementById('spot-arm');
+  var dnaEl = document.getElementById('spot-dna');
+  if (armEl) armEl.style.display = brmProvidedSkin ? '' : 'none';
+  if (dnaEl) dnaEl.style.display = brmProvidedDpf ? '' : 'none';
+
+  var items = specs.filter(function(s) { return s.active && brmInputs[s.key] !== undefined; }).map(function(s) {
+    var val = parseFloat(brmInputs[s.key]);
+    var dev = val > s.normalMax ? Math.min((val - s.normalMax) / s.normalMax, 2.5) : 0.05;
+    var score = s.weight * (0.2 + dev * 3.0);
+    return {
+      key: s.key, label: dict['feat_' + s.key] || s.key,
+      organ: lang === 'ar' ? s.organAr : s.organEn,
+      reason: lang === 'ar' ? s.reasonAr : s.reasonEn,
+      val: val, range: s.range, spot: s.spot, score: score
+    };
+  });
+
+  var totalScore = items.reduce(function(acc, it) { return acc + it.score; }, 0) || 1;
+  items.forEach(function(it) { it.pct = Math.round((it.score / totalScore) * 100); });
+  items.sort(function(a, b) { return b.pct - a.pct; });
+
+  var spotRank = {};
+  items.forEach(function(it, idx) {
+    if (it.spot && !(it.spot in spotRank)) {
+      spotRank[it.spot] = idx === 0 ? 'spot-high' : (idx === 1 ? 'spot-mod' : 'spot-ok');
+    }
+  });
+
+  ['heart', 'pancreas', 'torso', 'arm', 'dna'].forEach(function(sp) {
+    var el = document.getElementById('spot-' + sp);
+    if (!el) return;
+    el.classList.remove('spot-high', 'spot-mod', 'spot-ok');
+    el.classList.add(spotRank[sp] || 'spot-ok');
+  });
+
+  var spotCoords = {
+    heart: { x: 109, y: 80 },
+    pancreas: { x: 108, y: 114 },
+    torso: { x: 118, y: 144 },
+    arm: { x: 45, y: 104 },
+    dna: { x: 158, y: 58 }
+  };
+  var topSpotItem = items.find(function(it) { return it.spot; }) || items[0];
+  var leader = document.getElementById('brm-leader');
+  if (leader && topSpotItem && topSpotItem.spot && spotCoords[topSpotItem.spot]) {
+    var pt = spotCoords[topSpotItem.spot];
+    var lx = 132, ly = 20;
+    document.getElementById('brm-leader-line').setAttribute('points', pt.x + ',' + pt.y + ' ' + (lx - 4) + ',' + ly + ' ' + lx + ',' + ly);
+    document.getElementById('brm-leader-text').textContent = topSpotItem.organ;
+    leader.style.display = '';
+  } else if (leader) {
+    leader.style.display = 'none';
+  }
+
+  var spotInfo = {};
+  items.forEach(function(it) {
+    if (it.spot) {
+      var line = it.organ + ' (' + it.label + ': ' + it.val + ' | ' + (lang === 'ar' ? 'الطبيعي: ' : 'Normal: ') + it.range + ')';
+      spotInfo[it.spot] = spotInfo[it.spot] ? spotInfo[it.spot] + ' • ' + line : line;
+    }
+  });
+
+  var tip = document.getElementById('brm-tooltip');
+  document.querySelectorAll('.brm-spot').forEach(function(el) {
+    var sp = el.getAttribute('data-spot');
+    el.onmouseenter = function() {
+      if (!spotInfo[sp]) return;
+      tip.textContent = spotInfo[sp];
+      tip.style.display = 'block';
+    };
+    el.onmouseleave = function() { tip.style.display = 'none'; };
+  });
+
+  var top = items[0];
+  var priEl = document.getElementById('brm-primary');
+  if (priEl && top) {
+    var prefix = lang === 'ar' ? 'أكتر عامل مأثر: ' : 'Primary Driver: ';
+    var suffix = lang === 'ar' ? '% تأثير' : '% impact';
+    priEl.innerHTML =
+      '<span class="brm-badge">' + prefix + '<strong>' + top.label + '</strong> (' + top.pct + suffix + ')</span>' +
+      '<p class="brm-reason">' + top.reason + '</p>';
+  }
+
+  var barsEl = document.getElementById('brm-bars');
+  if (barsEl) {
+    var topPct = items[0] ? items[0].pct : 1;
+    barsEl.innerHTML = items.slice(0, 3).map(function(it, idx) {
+      var barCls = idx === 0 ? 'brm-fill-high' : (idx === 1 ? 'brm-fill-mod' : 'brm-fill-ok');
+      var w = Math.round((it.pct / topPct) * 100);
+      return '<div class="imp-row brm-row">' +
+        '<span class="imp-label">' + it.label + '</span>' +
+        '<div class="imp-track"><div class="imp-fill ' + barCls + '" style="width:' + w + '%"></div></div>' +
+        '<span class="imp-val">' + it.pct + '%</span>' +
+      '</div>';
+    }).join('');
+  }
+}
+renderBodyRiskMap();
+
+var simBase = {
+  prob: {{ result.probability }},
+  glu: {{ form_values['Glucose'] }},
+  bmi: {{ form_values['BMI'] }},
+  bp: {{ form_values['BloodPressure'] }}
+};
+
+function simDev(val, normalMax) {
+  return val > normalMax ? (val - normalMax) / normalMax : (val - normalMax) / (normalMax * 3.0);
+}
+
+(function initSimPins() {
+  var pins = [
+    { id: 'sim-pin-glu', val: simBase.glu, min: 50, max: 250 },
+    { id: 'sim-pin-bmi', val: simBase.bmi, min: 15, max: 50 },
+    { id: 'sim-pin-bp',  val: simBase.bp,  min: 40, max: 140 }
+  ];
+  pins.forEach(function(p) {
+    var el = document.getElementById(p.id);
+    if (!el) return;
+    var pct = Math.max(0, Math.min(100, ((p.val - p.min) / (p.max - p.min)) * 100));
+    el.style.left = pct.toFixed(1) + '%';
+  });
+})();
+
+function updateSimulator() {
+  var gEl = document.getElementById('sim-glu');
+  var bEl = document.getElementById('sim-bmi');
+  var pEl = document.getElementById('sim-bp');
+  if (!gEl || !bEl || !pEl) return;
+
+  var g = parseFloat(gEl.value);
+  var b = parseFloat(bEl.value);
+  var bp = parseFloat(pEl.value);
+
+  document.getElementById('sim-val-glu').textContent = g;
+  document.getElementById('sim-val-bmi').textContent = b.toFixed(1);
+  document.getElementById('sim-val-bp').textContent = bp;
+
+  var dGlu = (simDev(g, 99) - simDev(simBase.glu, 99)) * (25.1 / 50.2) * 58;
+  var dBmi = (simDev(b, 24.9) - simDev(simBase.bmi, 24.9)) * (16.7 / 50.2) * 58;
+  var dBp  = (simDev(bp, 80) - simDev(simBase.bp, 80)) * (8.4 / 50.2) * 58;
+
+  var simProb = Math.max(5, Math.min(98, +(simBase.prob + dGlu + dBmi + dBp).toFixed(1)));
+  var delta = +(simProb - simBase.prob).toFixed(1);
+
+  var pctEl = document.getElementById('sim-pct');
+  pctEl.textContent = simProb.toFixed(1) + '%';
+  pctEl.style.color = simProb < 40 ? '#10B981' : (simProb < 70 ? '#F59E0B' : '#EF4444');
+
+  var angle = -90 + (simProb / 100) * 180;
+  var needle = document.getElementById('sim-needle');
+  if (needle) needle.style.transform = 'rotate(' + angle + 'deg)';
+
+  var lang = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+  var dBadge = document.getElementById('sim-delta');
+  var msgEl = document.getElementById('sim-msg');
+
+  if (delta < -0.5) {
+    dBadge.className = 'sim-delta sim-delta-good';
+    dBadge.textContent = (lang === 'ar' ? '↓ انخفاض ' : '↓ ') + delta + (lang === 'ar' ? '%' : '% Risk Drop');
+    msgEl.textContent = lang === 'ar'
+      ? 'تحسن ملحوظ! الحفاظ على هذه القيم يقلل خطر الإصابة بشكل كبير.'
+      : 'Great progress! Maintaining these levels meaningfully lowers diabetes risk.';
+  } else if (delta > 0.5) {
+    dBadge.className = 'sim-delta sim-delta-bad';
+    dBadge.textContent = (lang === 'ar' ? '↑ زيادة +' : '↑ +') + delta + (lang === 'ar' ? '%' : '% Risk Increase');
+    msgEl.textContent = lang === 'ar'
+      ? 'انتبه: ارتفاع هذه المؤشرات يزيد من احتمالية الخطر.'
+      : 'Caution: higher values in these metrics increase overall risk.';
+  } else {
+    dBadge.className = 'sim-delta sim-delta-flat';
+    dBadge.textContent = lang === 'ar' ? 'القيمة الأساسية' : 'Baseline';
+    msgEl.textContent = lang === 'ar'
+      ? 'حرّك المؤشرات أو اختر هدفاً لتجربة التأثير.'
+      : 'Move the sliders or pick a quick goal to see the impact.';
+  }
+}
+
+function applySimGoal(goal) {
+  var gEl = document.getElementById('sim-glu');
+  var bEl = document.getElementById('sim-bmi');
+  var pEl = document.getElementById('sim-bp');
+  if (!gEl) return;
+  if (goal === 'glucose') {
+    gEl.value = 90;
+  } else if (goal === 'bmi15') {
+    bEl.value = Math.max(18.5, +(simBase.bmi * 0.85).toFixed(1));
+  } else if (goal === 'optimal') {
+    gEl.value = 88;
+    bEl.value = 22.5;
+    pEl.value = 72;
+  } else {
+    gEl.value = Math.max(50, Math.min(250, simBase.glu));
+    bEl.value = Math.max(15, Math.min(50, simBase.bmi));
+    pEl.value = Math.max(40, Math.min(140, simBase.bp));
+  }
+  updateSimulator();
+}
+updateSimulator();
 {% endif %}
 </script>
 </body>

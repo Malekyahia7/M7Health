@@ -1,11 +1,13 @@
 ﻿import os
+import io
+import csv
 import json
 import pickle
 import sqlite3
 import warnings
 from datetime import datetime
 import pandas as pd
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify, Response
 from werkzeug.security import generate_password_hash, check_password_hash
 
 warnings.filterwarnings("ignore")
@@ -85,6 +87,23 @@ def init_db():
             FOREIGN KEY (user_id) REFERENCES users (id)
         )
     """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS admins (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'admin',
+            created_at TEXT NOT NULL
+        )
+    """)
+    has_admin = conn.execute("SELECT COUNT(*) AS c FROM admins").fetchone()["c"]
+    if has_admin == 0:
+        default_user = os.environ.get("ADMIN_USER", "malek")
+        default_pass = os.environ.get("ADMIN_PASS", "7777")
+        conn.execute(
+            "INSERT INTO admins (username, password_hash, role, created_at) VALUES (?, ?, 'super', ?)",
+            (default_user, generate_password_hash(default_pass), datetime.now().strftime("%Y-%m-%d %H:%M")),
+        )
     conn.commit()
     conn.close()
 
@@ -812,6 +831,180 @@ def update_patient_phone(patient_id):
     conn.commit()
     conn.close()
     return jsonify({"status": "ok", "phone": phone})
+
+
+# ================= ADMIN PANEL =================
+@app.route("/admin", methods=["GET", "POST"])
+def admin():
+    error = None
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        conn = get_db()
+        adm = conn.execute("SELECT * FROM admins WHERE username = ?", (username,)).fetchone()
+        conn.close()
+        if adm and check_password_hash(adm["password_hash"], password):
+            session["admin_id"] = adm["id"]
+            session["admin_user"] = adm["username"]
+            session["admin_role"] = adm["role"]
+            return redirect(url_for("admin"))
+        error = "بيانات الدخول غير صحيحة."
+
+    if "admin_id" not in session:
+        return render_template("admin.html", authenticated=False, error=error)
+
+    c_main = get_db()
+    users = c_main.execute("""
+        SELECT u.id, u.username, u.created_at, COUNT(a.id) AS assess_count
+        FROM users u
+        LEFT JOIN assessments a ON a.user_id = u.id
+        GROUP BY u.id
+        ORDER BY u.id DESC
+    """).fetchall()
+    assessments = c_main.execute("""
+        SELECT a.*, u.username
+        FROM assessments a
+        LEFT JOIN users u ON u.id = a.user_id
+        ORDER BY a.id DESC LIMIT 100
+    """).fetchall()
+    admins_list = c_main.execute("SELECT id, username, role, created_at FROM admins ORDER BY id ASC").fetchall()
+    c_main.close()
+
+    c_clinic = get_clinic_db()
+    patients = c_clinic.execute("SELECT * FROM patients ORDER BY id DESC LIMIT 150").fetchall()
+    readings = c_clinic.execute("SELECT * FROM home_readings ORDER BY id DESC LIMIT 150").fetchall()
+    c_clinic.close()
+
+    stats = {
+        "users": len(users),
+        "assessments": len(assessments),
+        "patients": len(patients),
+        "readings": len(readings),
+    }
+
+    return render_template(
+        "admin.html",
+        authenticated=True,
+        stats=stats,
+        users=users,
+        assessments=assessments,
+        patients=patients,
+        readings=readings,
+        admins_list=admins_list,
+        active_tab=request.args.get("tab", "users"),
+        msg=request.args.get("msg"),
+        err=request.args.get("err"),
+    )
+
+
+@app.route("/admin/logout")
+def admin_logout():
+    session.pop("admin_id", None)
+    session.pop("admin_user", None)
+    session.pop("admin_role", None)
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/add_admin", methods=["POST"])
+def admin_add():
+    if session.get("admin_role") != "super":
+        return redirect(url_for("admin", tab="admins", err="هذه الصلاحية للمشرف الرئيسي فقط."))
+
+    username = request.form.get("username", "").strip()
+    password = request.form.get("password", "")
+    if not username or len(password) < 4:
+        return redirect(url_for("admin", tab="admins", err="أدخل اسم مستخدم وكلمة مرور (4 أحرف على الأقل)."))
+
+    conn = get_db()
+    exists = conn.execute("SELECT id FROM admins WHERE username = ?", (username,)).fetchone()
+    if exists:
+        conn.close()
+        return redirect(url_for("admin", tab="admins", err="اسم المشرف مستخدم بالفعل."))
+
+    conn.execute(
+        "INSERT INTO admins (username, password_hash, role, created_at) VALUES (?, ?, 'admin', ?)",
+        (username, generate_password_hash(password), datetime.now().strftime("%Y-%m-%d %H:%M")),
+    )
+    conn.commit()
+    conn.close()
+    return redirect(url_for("admin", tab="admins", msg="تمت إضافة المشرف بنجاح."))
+
+
+@app.route("/admin/delete_admin/<int:admin_id>", methods=["POST"])
+def admin_delete_admin(admin_id):
+    if session.get("admin_role") != "super":
+        return redirect(url_for("admin", tab="admins", err="هذه الصلاحية للمشرف الرئيسي فقط."))
+
+    conn = get_db()
+    target = conn.execute("SELECT role FROM admins WHERE id = ?", (admin_id,)).fetchone()
+    if target and target["role"] != "super":
+        conn.execute("DELETE FROM admins WHERE id = ?", (admin_id,))
+        conn.commit()
+    conn.close()
+    return redirect(url_for("admin", tab="admins", msg="تم حذف المشرف."))
+
+
+@app.route("/admin/delete_user/<int:user_id>", methods=["POST"])
+def admin_delete_user(user_id):
+    if "admin_id" not in session:
+        return redirect(url_for("admin"))
+    conn = get_db()
+    conn.execute("DELETE FROM assessments WHERE user_id = ?", (user_id,))
+    conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("admin", tab="users"))
+
+
+@app.route("/admin/delete_patient/<int:patient_id>", methods=["POST"])
+def admin_delete_patient(patient_id):
+    if "admin_id" not in session:
+        return redirect(url_for("admin"))
+    conn = get_clinic_db()
+    conn.execute("DELETE FROM patients WHERE id = ?", (patient_id,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("admin", tab="patients"))
+
+
+@app.route("/admin/export/<target>")
+def admin_export(target):
+    if "admin_id" not in session:
+        return redirect(url_for("admin"))
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+
+    if target == "users":
+        conn = get_db()
+        rows = conn.execute("SELECT id, username, created_at FROM users ORDER BY id DESC").fetchall()
+        conn.close()
+        writer.writerow(["ID", "Username", "Created At"])
+        for r in rows:
+            writer.writerow([r["id"], r["username"], r["created_at"]])
+    elif target == "patients":
+        conn = get_clinic_db()
+        rows = conn.execute("SELECT id, patient_code, name, phone, age, glucose, blood_pressure, bmi, risk_score, priority, status, created_at FROM patients ORDER BY id DESC").fetchall()
+        conn.close()
+        writer.writerow(["ID", "Patient Code", "Name", "Phone", "Age", "Glucose", "BP", "BMI", "Risk Score", "Priority", "Status", "Created At"])
+        for r in rows:
+            writer.writerow(list(r))
+    elif target == "readings":
+        conn = get_clinic_db()
+        rows = conn.execute("SELECT id, user_id, patient_code, glucose_value, reading_type, notes, recorded_at FROM home_readings ORDER BY id DESC").fetchall()
+        conn.close()
+        writer.writerow(["ID", "User ID", "Patient Code", "Glucose", "Type", "Notes", "Recorded At"])
+        for r in rows:
+            writer.writerow(list(r))
+    else:
+        return "Invalid export target", 400
+
+    output = "\ufeff" + buf.getvalue()
+    return Response(
+        output,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=m7_{target}.csv"},
+    )
 
 
 if __name__ == "__main__":

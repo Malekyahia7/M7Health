@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M7Health - لوحة الإدارة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="{{ url_for('index') }}" class="navbar-brand">
+      <span class="brand-badge">M7</span>
+      <span class="navbar-title">M7Health - الإدارة</span>
+    </a>
+    <div class="navbar-links">
+      <a href="{{ url_for('index') }}" class="nav-link">الرئيسية</a>
+      <a href="{{ url_for('doctor') }}" class="nav-link">لوحة الطبيب</a>
+      {% if authenticated %}
+      <a href="{{ url_for('admin_logout') }}" class="nav-link nav-logout">خروج</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+{% if not authenticated %}
+<main class="auth-wrap">
+  <div class="card auth-card">
+    <h1>دخول الإدارة</h1>
+    <p class="sub">أدخل اسم المشرف وكلمة المرور للوصول إلى قاعدة البيانات.</p>
+    {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+    <form action="{{ url_for('admin') }}" method="POST" class="auth-form">
+      <div class="field">
+        <label for="username">اسم المشرف</label>
+        <input type="text" id="username" name="username" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">كلمة المرور</label>
+        <input type="password" id="password" name="password" required>
+      </div>
+      <button type="submit" class="btn-primary">دخول</button>
+    </form>
+  </div>
+</main>
+
+{% else %}
+<main class="doctor-container">
+
+  <section class="admin-stats">
+    <div class="card stat-card">
+      <span class="stat-lbl">المستخدمون المسجلون</span>
+      <span class="stat-num">{{ stats.users }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-lbl">التقييمات</span>
+      <span class="stat-num stat-teal">{{ stats.assessments }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-lbl">مرضى العيادة</span>
+      <span class="stat-num">{{ stats.patients }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-lbl">القياسات المنزلية</span>
+      <span class="stat-num stat-teal">{{ stats.readings }}</span>
+    </div>
+  </section>
+
+  <div class="admin-tabs">
+    <button type="button" class="atab {% if active_tab == 'users' %}active{% endif %}" onclick="openAdminTab('users', this)">المستخدمون والتقييمات</button>
+    <button type="button" class="atab {% if active_tab == 'patients' %}active{% endif %}" onclick="openAdminTab('patients', this)">مرضى العيادة</button>
+    <button type="button" class="atab {% if active_tab == 'readings' %}active{% endif %}" onclick="openAdminTab('readings', this)">القياسات المنزلية</button>
+    <button type="button" class="atab {% if active_tab == 'admins' %}active{% endif %}" onclick="openAdminTab('admins', this)">إدارة المشرفين</button>
+  </div>
+
+  <!-- Tab 1: Users & Assessments -->
+  <section id="atab-users" class="apanel {% if active_tab == 'users' %}active{% endif %}">
+    <div class="card" style="margin-bottom:18px;">
+      <div class="panel-head">
+        <h2>الحسابات المسجلة</h2>
+        <a href="{{ url_for('admin_export', target='users') }}" class="btn-export">تصدير CSV</a>
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>ID</th><th>اسم المستخدم</th><th>عدد التقييمات</th><th>تاريخ التسجيل</th><th>إجراء</th></tr></thead>
+          <tbody>
+            {% for u in users %}
+            <tr>
+              <td>#{{ u['id'] }}</td>
+              <td><strong>{{ u['username'] }}</strong></td>
+              <td>{{ u['assess_count'] }}</td>
+              <td>{{ u['created_at'] }}</td>
+              <td>
+                <form action="{{ url_for('admin_delete_user', user_id=u['id']) }}" method="POST" style="display:inline;">
+                  <button type="submit" class="btn-del-sm">حذف</button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty-msg">لا يوجد مستخدمون مسجلون.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="panel-head"><h2>أحدث تقييمات الرئيسية</h2></div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>المستخدم</th><th>السكر</th><th>BMI</th><th>العمر</th><th>النسبة</th><th>التصنيف</th><th>التاريخ</th></tr></thead>
+          <tbody>
+            {% for a in assessments %}
+            <tr>
+              <td>{{ a['username'] or '-' }}</td>
+              <td>{{ a['glucose'] }}</td>
+              <td>{{ a['bmi'] }}</td>
+              <td>{{ a['age'] | int }}</td>
+              <td><strong>{{ a['probability'] }}%</strong></td>
+              <td>{{ a['risk_level'] }}</td>
+              <td>{{ a['created_at'] }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty-msg">لا توجد تقييمات محفوظة.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 2: Clinic Patients -->
+  <section id="atab-patients" class="apanel {% if active_tab == 'patients' %}active{% endif %}">
+    <div class="card">
+      <div class="panel-head">
+        <h2>سجل مرضى العيادة</h2>
+        <a href="{{ url_for('admin_export', target='patients') }}" class="btn-export">تصدير CSV</a>
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>رقم الملف</th><th>الاسم</th><th>الهاتف</th><th>السكر</th><th>BMI</th><th>النسبة</th><th>الأولوية</th><th>الحالة</th><th>التاريخ</th><th>إجراء</th></tr></thead>
+          <tbody>
+            {% for p in patients %}
+            <tr>
+              <td><strong>#{{ p['patient_code'] or p['id'] }}</strong></td>
+              <td>{{ p['name'] }}</td>
+              <td>{{ p['phone'] }}</td>
+              <td>{{ p['glucose'] }}</td>
+              <td>{{ p['bmi'] }}</td>
+              <td>{{ p['risk_score'] }}%</td>
+              <td><span class="prio-badge prio-{{ p['priority']|lower }}">{{ p['priority'] }}</span></td>
+              <td>{{ p['status'] }}</td>
+              <td>{{ p['created_at'] }}</td>
+              <td>
+                <form action="{{ url_for('admin_delete_patient', patient_id=p['id']) }}" method="POST" style="display:inline;">
+                  <button type="submit" class="btn-del-sm">حذف</button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10" class="empty-msg">لا يوجد مرضى مسجلون.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 3: Home Readings -->
+  <section id="atab-readings" class="apanel {% if active_tab == 'readings' %}active{% endif %}">
+    <div class="card">
+      <div class="panel-head">
+        <h2>قياسات السكر المنزلية</h2>
+        <a href="{{ url_for('admin_export', target='readings') }}" class="btn-export">تصدير CSV</a>
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>رقم الملف</th><th>القراءة</th><th>النوع</th><th>ملاحظات</th><th>التاريخ</th></tr></thead>
+          <tbody>
+            {% for r in readings %}
+            <tr>
+              <td>{{ '#' ~ r['patient_code'] if r['patient_code'] else '-' }}</td>
+              <td><strong>{{ r['glucose_value'] }} mg/dL</strong></td>
+              <td>{{ r['reading_type'] }}</td>
+              <td>{{ r['notes'] or '-' }}</td>
+              <td>{{ r['recorded_at'] }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty-msg">لا توجد قياسات مسجلة.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 4: Manage Admins -->
+  <section id="atab-admins" class="apanel {% if active_tab == 'admins' %}active{% endif %}">
+    <div class="card">
+      <div class="panel-head">
+        <h2>إدارة المشرفين</h2>
+        <span class="sub">المشرف الحالي: <strong>{{ session['admin_user'] }}</strong></span>
+      </div>
+
+      {% if msg %}<div class="admin-msg">{{ msg }}</div>{% endif %}
+      {% if err %}<div class="alert">{{ err }}</div>{% endif %}
+
+      {% if session.get('admin_role') == 'super' %}
+      <form action="{{ url_for('admin_add') }}" method="POST" class="add-admin-form">
+        <input type="text" name="username" placeholder="اسم المشرف الجديد" required>
+        <input type="password" name="password" placeholder="كلمة المرور (4 أحرف+)" required>
+        <button type="submit" class="btn-lookup">إضافة مشرف</button>
+      </form>
+      {% endif %}
+
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>ID</th><th>اسم المشرف</th><th>الصلاحية</th><th>تاريخ الإضافة</th><th>إجراء</th></tr></thead>
+          <tbody>
+            {% for a in admins_list %}
+            <tr>
+              <td>#{{ a['id'] }}</td>
+              <td><strong>{{ a['username'] }}</strong></td>
+              <td>{{ 'مشرف رئيسي' if a['role'] == 'super' else 'مشرف' }}</td>
+              <td>{{ a['created_at'] }}</td>
+              <td>
+                {% if a['role'] != 'super' and session.get('admin_role') == 'super' %}
+                <form action="{{ url_for('admin_delete_admin', admin_id=a['id']) }}" method="POST" style="display:inline;">
+                  <button type="submit" class="btn-del-sm">حذف</button>
+                </form>
+                {% else %}
+                <span class="sub">-</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+{% endif %}
+
+<footer class="team-footer no-print" dir="ltr">
+  <div class="team-footer-inner">
+    <div class="team-footer-head">
+      <div class="team-footer-title-wrap">
+        <span class="brand-badge sm">M7</span>
+        <div>
+          <div class="team-footer-title">M7 Team</div>
+          <div class="team-footer-sub">Project Development Team</div>
+        </div>
+      </div>
+      <span class="team-footer-copy">M7Health</span>
+    </div>
+    <div class="team-grid">
+      <div class="team-card team-lead">
+        <div class="team-name">Malek Yahia El-Sayed Yassin</div>
+        <span class="team-role-badge">Team Leader &amp; Full-Stack Developer</span>
+      </div>
+      <div class="team-card">
+        <div class="team-name">Adham Ibrahim Hussein</div>
+        <div class="team-role">Penetration Tester</div>
+      </div>
+      <div class="team-card" style="justify-content:center;">
+        <div class="team-name">Mohamed Abdelfattah Rizk</div>
+      </div>
+      <div class="team-card">
+        <div class="team-name">Mostafa Mohamed Mostafa</div>
+        <div class="team-role">Researcher</div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
+function openAdminTab(name, btn) {
+  document.querySelectorAll('.apanel').forEach(function(p) { p.classList.remove('active'); });
+  document.querySelectorAll('.atab').forEach(function(b) { b.classList.remove('active'); });
+  document.getElementById('atab-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+</script>
+</body>
+</html>

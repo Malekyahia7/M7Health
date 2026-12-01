@@ -2,7 +2,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 15px; -webkit-font-smoothing: antialiased; }
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Cairo', -apple-system, BlinkMacSystemFont, sans-serif;
   background: #F4F7FA;
   color: #1E293B;
   line-height: 1.5;
@@ -982,4 +982,424 @@ body.dark-mode .team-role-badge { background: rgba(13,148,136,0.16); color: #5EE
   margin-top: 12px;
   max-width: 380px;
   line-height: 1.6;
+}
+
+/* === UI/UX Upgrades: Segmented Nav, Tabular Nums, Inline BMI, RTL Units === */
+.navbar-inner {
+  justify-content: space-between;
+  gap: 12px;
+}
+.navbar-brand { margin-right: 0; }
+.nav-segmented {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+  margin-right: 0;
+  align-items: center;
+}
+.theme-icon-btn {
+  padding: 5px 7px;
+}
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.field-label-row .field-label { margin-bottom: 0; }
+.bmi-inline-btn {
+  border: 1px solid #99F6E4;
+  background: #F0FDFA;
+  color: #0D9488;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: 0.15s;
+}
+.bmi-inline-btn:hover { background: #CCFBF1; }
+body.dark-mode .bmi-inline-btn {
+  background: rgba(13, 148, 136, 0.18);
+  border-color: rgba(20, 184, 166, 0.4);
+  color: #5EEAD4;
+}
+
+.result-pct, .mpill strong, .imp-val, .stat-val, .cm-num, .history-table td, .field-input-row input {
+  font-variant-numeric: tabular-nums;
+}
+
+body.rtl-mode {
+  font-family: 'Plus Jakarta Sans', 'Cairo', -apple-system, sans-serif;
+}
+body.rtl-mode .field-unit {
+  direction: ltr;
+  unicode-bidi: embed;
+  display: inline-block;
+}
+
+@media (max-width: 900px) {
+  .navbar { height: auto; padding: 8px 0; }
+  .navbar-inner { flex-wrap: wrap; gap: 8px; }
+  .nav-segmented {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    display: flex !important;
+  }
+  .navbar-auth { margin-left: auto; }
+}
+
+/* === Collapsible Optional Clinical Inputs === */
+.optional-box {
+  margin-bottom: 16px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  background: #F8FAFC;
+  padding: 8px 14px;
+}
+.optional-box summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #475569;
+  user-select: none;
+  list-style: none;
+}
+.optional-box summary::-webkit-details-marker { display: none; }
+.optional-box summary::before {
+  content: '+ ';
+  color: #0D9488;
+  font-weight: 700;
+}
+.optional-box[open] summary::before { content: '- '; }
+.optional-grid {
+  margin-top: 12px;
+  margin-bottom: 6px;
+}
+body.dark-mode .optional-box {
+  background: #0F172A;
+  border-color: #24324B;
+}
+body.dark-mode .optional-box summary { color: #94A3B8; }
+
+/* === Animated ECG Trace Splash Screen Override === */
+.splash-screen {
+  background: #F8FAFC;
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+.splash-screen.splash-hide {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+body.dark-mode .splash-screen {
+  background: #0F172A;
+}
+.splash-ecg-wrap {
+  width: 240px;
+  max-width: 80vw;
+  margin-bottom: 6px;
+}
+.splash-ecg-svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.5));
+}
+.splash-ecg-trace {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: ecgDraw 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.splash-brand {
+  font-size: 2.75rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #0F172A;
+  text-shadow: 0 0 22px rgba(16, 185, 129, 0.25);
+  opacity: 0;
+  transform: translateY(8px);
+  animation: splashFadeUp 0.55s ease 0.95s forwards;
+}
+body.dark-mode .splash-brand {
+  color: #F8FAFC;
+  text-shadow: 0 0 24px rgba(16, 185, 129, 0.4);
+}
+.splash-slogan {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #475569;
+  opacity: 0;
+  transform: translateY(6px);
+  animation: splashFadeUp 0.5s ease 1.25s forwards;
+}
+body.dark-mode .splash-slogan {
+  color: #CBD5E1;
+}
+.splash-note {
+  opacity: 0;
+  animation: splashFadeUp 0.5s ease 1.45s forwards;
+}
+body.dark-mode .splash-note {
+  color: #94A3B8;
+}
+@keyframes ecgDraw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes splashFadeUp {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* === Body Risk Map (Explainable AI) === */
+.brm-grid {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 16px;
+  align-items: center;
+}
+.brm-svg-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.brm-svg { width: 150px; height: auto; }
+.brm-body { fill: #CBD5E1; transition: fill 0.25s; }
+body.dark-mode .brm-body { fill: #334155; }
+.brm-spot { cursor: pointer; }
+.brm-halo { fill: rgba(148, 163, 184, 0.25); transition: fill 0.25s; }
+.brm-dot { fill: #94A3B8; stroke: #FFFFFF; stroke-width: 1.5; transition: fill 0.25s; }
+.brm-spot.spot-ok .brm-halo { fill: rgba(16, 185, 129, 0.25); }
+.brm-spot.spot-ok .brm-dot { fill: #10B981; }
+.brm-spot.spot-mod .brm-halo { fill: rgba(245, 158, 11, 0.32); }
+.brm-spot.spot-mod .brm-dot { fill: #F59E0B; }
+.brm-spot.spot-high .brm-halo {
+  fill: rgba(239, 68, 68, 0.35);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brmPulse 1.5s ease-out infinite;
+}
+.brm-spot.spot-high .brm-dot { fill: #EF4444; }
+@keyframes brmPulse {
+  0% { transform: scale(0.95); opacity: 0.9; }
+  70% { transform: scale(1.45); opacity: 0.15; }
+  100% { transform: scale(0.95); opacity: 0; }
+}
+.brm-tooltip {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0F172A;
+  color: #F8FAFC;
+  font-size: 0.7rem;
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  z-index: 20;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+.brm-breakdown { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.brm-idle-box {
+  padding: 18px 12px;
+  background: #F8FAFC;
+  border: 1px dashed #CBD5E1;
+  border-radius: 8px;
+  text-align: center;
+}
+body.dark-mode .brm-idle-box { background: #0B1220; border-color: #334155; }
+.brm-hint { font-size: 0.82rem; color: #64748B; }
+.brm-badge {
+  display: inline-block;
+  background: #FEF2F2;
+  color: #991B1B;
+  border: 1px solid #FECACA;
+  padding: 5px 12px;
+  border-radius: 14px;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+body.dark-mode .brm-badge {
+  background: rgba(239, 68, 68, 0.16);
+  color: #FCA5A5;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+.brm-row { grid-template-columns: 110px 1fr 40px; }
+.brm-fill-high { background: #EF4444; }
+.brm-fill-mod { background: #F59E0B; }
+.brm-fill-ok { background: #10B981; }
+@media (max-width: 700px) {
+  .brm-grid { grid-template-columns: 1fr; }
+}
+
+/* === Anatomical Organ Shapes & Glow === */
+.brm-body {
+  fill: rgba(148, 163, 184, 0.28);
+  stroke: #94A3B8;
+  stroke-width: 1.2;
+}
+body.dark-mode .brm-body {
+  fill: rgba(51, 65, 85, 0.55);
+  stroke: #475569;
+}
+.brm-organ { cursor: pointer; transition: opacity 0.2s; }
+.brm-organ .organ-shape { fill: #94A3B8; stroke: #FFFFFF; stroke-width: 1; transition: fill 0.25s; }
+.brm-organ .organ-ring { fill: none; stroke: #94A3B8; stroke-width: 2.5; stroke-dasharray: 4 3; transition: stroke 0.25s; }
+.brm-organ .organ-bracket { stroke: #94A3B8; stroke-width: 1.6; }
+.brm-organ .organ-dna { stroke: #94A3B8; transition: stroke 0.25s; }
+
+.brm-organ.spot-ok .organ-shape { fill: #10B981; }
+.brm-organ.spot-ok .organ-ring, .brm-organ.spot-ok .organ-bracket, .brm-organ.spot-ok .organ-dna { stroke: #10B981; }
+
+.brm-organ.spot-mod { filter: url(#organGlow); }
+.brm-organ.spot-mod .organ-shape { fill: #F59E0B; }
+.brm-organ.spot-mod .organ-ring, .brm-organ.spot-mod .organ-bracket, .brm-organ.spot-mod .organ-dna { stroke: #F59E0B; }
+
+.brm-organ.spot-high {
+  filter: url(#organGlow);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: organPulse 1.4s ease-in-out infinite;
+}
+.brm-organ.spot-high .organ-shape { fill: #EF4444; }
+.brm-organ.spot-high .organ-ring, .brm-organ.spot-high .organ-bracket, .brm-organ.spot-high .organ-dna { stroke: #EF4444; }
+
+@keyframes organPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+.brm-reason {
+  font-size: 0.76rem;
+  color: #64748B;
+  margin-top: 6px;
+  line-height: 1.45;
+}
+body.dark-mode .brm-reason { color: #94A3B8; }
+
+/* === What-If Risk Simulator === */
+.sim-section {
+  max-width: 1360px;
+  margin: 0 auto 24px;
+  padding: 0 24px;
+}
+.sim-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.sim-goals { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill-teal { background: #F0FDFA; color: #0D9488; border: 1px solid #99F6E4; }
+.pill-teal:hover { background: #CCFBF1; }
+.sim-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 28px;
+  align-items: center;
+}
+.sim-controls { display: flex; flex-direction: column; gap: 16px; }
+.sim-slider-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.sim-val-badge {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0F172A;
+  font-variant-numeric: tabular-nums;
+}
+body.dark-mode .sim-val-badge { color: #F8FAFC; }
+.sim-track-wrap {
+  position: relative;
+  height: 22px;
+  display: flex;
+  align-items: center;
+}
+.sim-normal-zone {
+  position: absolute;
+  height: 8px;
+  background: rgba(16, 185, 129, 0.25);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 1;
+}
+.sim-base-pin {
+  position: absolute;
+  width: 3px;
+  height: 16px;
+  background: #64748B;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 2;
+}
+.sim-range {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  appearance: none;
+  height: 6px;
+  background: #E2E8F0;
+  border-radius: 4px;
+  outline: none;
+  cursor: pointer;
+}
+body.dark-mode .sim-range { background: #24324B; }
+.sim-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #0D9488;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  cursor: pointer;
+}
+.sim-gauge-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 12px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+}
+body.dark-mode .sim-gauge-col { background: #0B1220; border-color: #24324B; }
+.sim-score-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.sim-pct {
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.sim-delta {
+  padding: 3px 12px;
+  border-radius: 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.sim-delta-good { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
+.sim-delta-bad { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
+.sim-delta-flat { background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; }
+.sim-msg { font-size: 0.8rem; color: #64748B; max-width: 300px; }
+@media (max-width: 900px) {
+  .sim-grid { grid-template-columns: 1fr; gap: 18px; }
 }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>M7Health Smart Clinic Triage - لوحة الطبيب</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -13,10 +13,9 @@
 
 <div id="splash-screen" class="splash-screen no-print" dir="rtl">
   <div class="splash-content">
-    <div class="splash-heart-wrap">
-      <svg class="splash-heart" viewBox="0 0 64 64" fill="none">
-        <path d="M32 54C32 54 8 39 8 22.5C8 14.5 14.2 8.5 21.5 8.5C26 8.5 29.8 10.8 32 14.2C34.2 10.8 38 8.5 42.5 8.5C49.8 8.5 56 14.5 56 22.5C56 39 32 54 32 54Z" fill="rgba(13,148,136,0.12)" stroke="#0D9488" stroke-width="2.5" stroke-linejoin="round"/>
-        <path class="splash-ecg" d="M14 31H24L27.5 22L31.5 39L35 27L38 31H50" stroke="#0D9488" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <div class="splash-ecg-wrap" dir="ltr">
+      <svg class="splash-ecg-svg" viewBox="0 0 280 70" fill="none">
+        <path class="splash-ecg-trace" d="M6 38H74L88 38L98 22L110 56L124 10L138 52L148 38L164 38L172 30L180 38H274" stroke="#10B981" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </div>
     <div class="splash-brand">M7Health</div>
@@ -26,6 +25,7 @@
 </div>
 <script>
 (function(){
+  try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
   var s = document.getElementById('splash-screen');
   if(!s) return;
   try {
@@ -34,8 +34,8 @@
   } catch(e){}
   setTimeout(function(){
     s.classList.add('splash-hide');
-    setTimeout(function(){ s.style.display = 'none'; }, 450);
-  }, 2200);
+    setTimeout(function(){ s.style.display = 'none'; }, 500);
+  }, 2850);
 })();
 </script>
 
@@ -259,15 +259,14 @@
       </div>
       <div class="team-card">
         <div class="team-name">Adham Ibrahim Hussein</div>
-        <div class="team-role">ML &amp; Data Science Engineer</div>
+        <div class="team-role">Penetration Tester</div>
       </div>
-      <div class="team-card">
+      <div class="team-card" style="justify-content:center;">
         <div class="team-name">Mohamed Abdelfattah Rizk</div>
-        <div class="team-role">Frontend &amp; UI/UX Developer</div>
       </div>
       <div class="team-card">
         <div class="team-name">Mostafa Mohamed Mostafa</div>
-        <div class="team-role">Research &amp; Data Preparation</div>
+        <div class="team-role">Researcher</div>
       </div>
     </div>
   </div>

@@ -1,10 +1,13 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body {
-  font-family: 'Cairo', 'Inter', -apple-system, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Cairo', -apple-system, sans-serif;
   background: #F4F7FA;
   color: #1E293B;
   line-height: 1.6;
   min-height: 100vh;
+}
+.stat-num, .queue-num, .gauge-score, .compare-table td, .admin-table td, .home-summary-strip strong {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Navbar */
@@ -562,4 +565,114 @@ body.dark-mode .team-role-badge { background: rgba(13,148,136,0.16); color: #5EE
   margin-top: 12px;
   max-width: 380px;
   line-height: 1.6;
+}
+
+/* Admin Panel */
+.admin-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.admin-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.atab {
+  padding: 8px 16px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFFFFF;
+  color: #334155; font-family: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+}
+.atab.active { background: #0D9488; color: #FFFFFF; border-color: #0D9488; }
+.apanel { display: none; }
+.apanel.active { display: block; }
+.admin-table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.admin-table th {
+  text-align: right; padding: 9px 10px; background: #F8FAFC; color: #64748B;
+  font-size: 0.78rem; border-bottom: 2px solid #E2E8F0; white-space: nowrap;
+}
+.admin-table td { padding: 9px 10px; border-bottom: 1px solid #F1F5F9; white-space: nowrap; }
+.btn-export {
+  padding: 5px 14px; background: #F0FDFA; color: #0F766E; border: 1px solid #99F6E4;
+  border-radius: 8px; font-size: 0.8rem; font-weight: 600; text-decoration: none;
+}
+.btn-del-sm {
+  padding: 3px 10px; background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA;
+  border-radius: 6px; font-family: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer;
+}
+.add-admin-form { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.add-admin-form input {
+  height: 36px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-family: inherit; font-size: 0.85rem;
+}
+.admin-msg {
+  background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0;
+  padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 12px;
+}
+body.dark-mode .atab { background: #131C31; border-color: #24324B; color: #CBD5E1; }
+body.dark-mode .atab.active { background: #0D9488; color: #FFFFFF; border-color: #0D9488; }
+body.dark-mode .admin-table th { background: #0F172A; color: #94A3B8; border-bottom-color: #24324B; }
+body.dark-mode .admin-table td { border-bottom-color: #1E293B; color: #E2E8F0; }
+body.dark-mode .add-admin-form input { background: #0B1220; border-color: #2D3B55; color: #F8FAFC; }
+@media (max-width: 900px) {
+  .admin-stats { grid-template-columns: 1fr 1fr; }
+}
+
+/* === Animated ECG Trace Splash Screen Override === */
+.splash-screen {
+  background: #F8FAFC;
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+.splash-screen.splash-hide {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+body.dark-mode .splash-screen {
+  background: #0F172A;
+}
+.splash-ecg-wrap {
+  width: 240px;
+  max-width: 80vw;
+  margin-bottom: 6px;
+}
+.splash-ecg-svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.5));
+}
+.splash-ecg-trace {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: ecgDraw 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.splash-brand {
+  font-size: 2.75rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #0F172A;
+  text-shadow: 0 0 22px rgba(16, 185, 129, 0.25);
+  opacity: 0;
+  transform: translateY(8px);
+  animation: splashFadeUp 0.55s ease 0.95s forwards;
+}
+body.dark-mode .splash-brand {
+  color: #F8FAFC;
+  text-shadow: 0 0 24px rgba(16, 185, 129, 0.4);
+}
+.splash-slogan {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #475569;
+  opacity: 0;
+  transform: translateY(6px);
+  animation: splashFadeUp 0.5s ease 1.25s forwards;
+}
+body.dark-mode .splash-slogan {
+  color: #CBD5E1;
+}
+.splash-note {
+  opacity: 0;
+  animation: splashFadeUp 0.5s ease 1.45s forwards;
+}
+body.dark-mode .splash-note {
+  color: #94A3B8;
+}
+@keyframes ecgDraw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes splashFadeUp {
+  to { opacity: 1; transform: translateY(0); }
 }
