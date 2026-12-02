@@ -1,0 +1,87 @@
+/* === Native-Mobile App Polish (Desktop 100% Untouched) === */
+@media (max-width: 768px) {
+  html, body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-overflow-scrolling: touch;
+  }
+  body {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .navbar {
+    padding-top: env(safe-area-inset-top);
+    height: auto !important;
+    min-height: 56px;
+  }
+  .navbar-inner {
+    padding: 8px 14px !important;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .navbar-links {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .navbar-auth {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .dashboard, .insights-page, .sim-section, .container, .doctor-container {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    margin-top: 12px !important;
+  }
+  .dashboard, .insights-grid, .triage-grid, .sim-grid, .brm-grid, .fields-grid, .form-grid, .wa-checks, .wa-fields {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+  .stats-bar, .admin-stats, .stat-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10px !important;
+  }
+  .vitals-grid, .home-summary-strip {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .card {
+    padding: 16px !important;
+    border-radius: 12px;
+  }
+  /* Prevent mobile auto-zoom & ensure comfortable thumb tap targets */
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+  button, .btn-primary, .btn-analyze, .btn-action, .btn-wa, .btn-lookup,
+  .nav-link, .nav-clinic-btn, .nav-auth-btn, .pill, .atab {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .theme-btn, .ct-btn, .bmi-inline-btn {
+    min-height: 36px;
+  }
+  .detail-actions {
+    flex-direction: column;
+  }
+  .detail-actions .btn-action {
+    width: 100%;
+  }
+  .history-table-wrap, .admin-table-wrap, .home-table-wrap, .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .splash-screen {
+    height: 100dvh;
+    padding: 20px;
+  }
+  .team-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .team-footer {
+    padding: 16px 14px 20px !important;
+  }
+}

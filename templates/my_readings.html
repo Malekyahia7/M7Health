@@ -2,11 +2,20 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M7Health">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>قياسات السكر المنزلية - M7Health</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}">
 </head>
 <body class="rtl-mode">
 
@@ -137,6 +146,9 @@
 
 <script>
 try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
+function escHtml(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
 
 function saveReading(){
   var msg = document.getElementById('log-msg');
@@ -150,10 +162,14 @@ function saveReading(){
     notes: document.getElementById('notes').value,
     patient_code: document.getElementById('patient_code').value
   };
+  var csrfMeta = document.querySelector('meta[name="csrf-token"]');
 
   fetch('/api/home-log', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrfMeta ? csrfMeta.content : ''
+    },
     body: JSON.stringify(payload)
   })
   .then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
@@ -170,7 +186,7 @@ function saveReading(){
 
     var tbody = document.getElementById('readings-body');
     tbody.innerHTML = res.data.readings.map(function(r){
-      return '<tr><td>' + r.recorded_at + '</td><td>' + r.reading_type + '</td><td><strong>' + r.glucose_value + ' mg/dL</strong></td><td>' + (r.notes || '-') + '</td></tr>';
+      return '<tr><td>' + escHtml(r.recorded_at) + '</td><td>' + escHtml(r.reading_type) + '</td><td><strong>' + escHtml(r.glucose_value) + ' mg/dL</strong></td><td>' + escHtml(r.notes || '-') + '</td></tr>';
     }).join('');
   })
   .catch(function(){
@@ -178,6 +194,7 @@ function saveReading(){
     err.style.display = 'block';
   });
 }
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}
 </script>
 </body>
 </html>

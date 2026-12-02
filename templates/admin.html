@@ -2,11 +2,20 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M7Health">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>M7Health - لوحة الإدارة</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}">
 </head>
 <body>
 
@@ -33,6 +42,7 @@
     <p class="sub">أدخل اسم المشرف وكلمة المرور للوصول إلى قاعدة البيانات.</p>
     {% if error %}<div class="alert">{{ error }}</div>{% endif %}
     <form action="{{ url_for('admin') }}" method="POST" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field">
         <label for="username">اسم المشرف</label>
         <input type="text" id="username" name="username" required autofocus>
@@ -94,6 +104,7 @@
               <td>{{ u['created_at'] }}</td>
               <td>
                 <form action="{{ url_for('admin_delete_user', user_id=u['id']) }}" method="POST" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="btn-del-sm">حذف</button>
                 </form>
               </td>
@@ -155,6 +166,7 @@
               <td>{{ p['created_at'] }}</td>
               <td>
                 <form action="{{ url_for('admin_delete_patient', patient_id=p['id']) }}" method="POST" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="btn-del-sm">حذف</button>
                 </form>
               </td>
@@ -209,6 +221,7 @@
 
       {% if session.get('admin_role') == 'super' %}
       <form action="{{ url_for('admin_add') }}" method="POST" class="add-admin-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="text" name="username" placeholder="اسم المشرف الجديد" required>
         <input type="password" name="password" placeholder="كلمة المرور (4 أحرف+)" required>
         <button type="submit" class="btn-lookup">إضافة مشرف</button>
@@ -228,6 +241,7 @@
               <td>
                 {% if a['role'] != 'super' and session.get('admin_role') == 'super' %}
                 <form action="{{ url_for('admin_delete_admin', admin_id=a['id']) }}" method="POST" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="btn-del-sm">حذف</button>
                 </form>
                 {% else %}
@@ -286,5 +300,6 @@ function openAdminTab(name, btn) {
   if (btn) btn.classList.add('active');
 }
 </script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}</script>
 </body>
 </html>

@@ -4,5 +4,7 @@ __pycache__/
 .ipynb_checkpoints/
 diabetes_app.db
 clinic.db
+.secret_key
+_backup_before_pwa/
 .env
 .DS_Store

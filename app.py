@@ -1,13 +1,18 @@
 ﻿import os
 import io
 import csv
+import hmac
 import json
 import pickle
+import secrets
 import sqlite3
 import warnings
 from datetime import datetime
 import pandas as pd
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify, Response
+from flask import (
+    Flask, render_template, request, redirect, url_for,
+    session, jsonify, Response, send_from_directory, abort
+)
 from werkzeug.security import generate_password_hash, check_password_hash
 
 warnings.filterwarnings("ignore")
@@ -19,8 +24,78 @@ DB_PATH = os.path.join(BASE_DIR, "diabetes_app.db")
 CLINIC_DB_PATH = os.path.join(BASE_DIR, "clinic.db")
 DOCTOR_PIN = os.environ.get("DOCTOR_PIN", "1234")
 
+
+def _load_secret_key():
+    env_key = os.environ.get("SECRET_KEY")
+    if env_key:
+        return env_key
+    key_file = os.path.join(BASE_DIR, ".secret_key")
+    if os.path.exists(key_file):
+        with open(key_file, "r", encoding="utf-8") as kf:
+            val = kf.read().strip()
+            if val:
+                return val
+    val = secrets.token_hex(32)
+    with open(key_file, "w", encoding="utf-8") as kf:
+        kf.write(val)
+    return val
+
+
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "m7-diabetes-secret-key")
+app.secret_key = _load_secret_key()
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(
+    os.environ.get("PYTHONANYWHERE_DOMAIN") or os.environ.get("FORCE_HTTPS") == "1"
+)
+
+
+def get_csrf_token():
+    if "_csrf_token" not in session:
+        session["_csrf_token"] = secrets.token_urlsafe(32)
+    return session["_csrf_token"]
+
+
+@app.context_processor
+def inject_csrf():
+    return {"csrf_token": get_csrf_token}
+
+
+@app.before_request
+def csrf_protect():
+    if request.method in ("POST", "PUT", "DELETE", "PATCH"):
+        token = session.get("_csrf_token")
+        submitted = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token") or ""
+        if not token or not submitted or not hmac.compare_digest(str(token), str(submitted)):
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "Invalid CSRF token"}), 403
+            abort(403)
+
+
+@app.after_request
+def add_security_headers(resp):
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "SAMEORIGIN"
+    resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return resp
+
+
+@app.errorhandler(500)
+def handle_500(_err):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Internal server error"}), 500
+    return "An unexpected error occurred.", 500
+
+
+def verify_and_upgrade_password(conn, table, row_id, stored_hash, password):
+    if stored_hash.startswith(("scrypt:", "pbkdf2:")):
+        return check_password_hash(stored_hash, password)
+    if hmac.compare_digest(stored_hash, password):
+        new_hash = generate_password_hash(password)
+        conn.execute(f"UPDATE {table} SET password_hash = ? WHERE id = ?", (new_hash, row_id))
+        conn.commit()
+        return True
+    return False
 
 with open(MODEL_PATH, "rb") as f:
     model = pickle.load(f)
@@ -251,9 +326,10 @@ def login():
 
         conn = get_db()
         user = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+        ok = bool(user and verify_and_upgrade_password(conn, "users", user["id"], user["password_hash"], password))
         conn.close()
 
-        if user and check_password_hash(user["password_hash"], password):
+        if ok:
             session["user_id"] = user["id"]
             session["username"] = user["username"]
             return redirect(url_for("index"))
@@ -842,8 +918,9 @@ def admin():
         password = request.form.get("password", "")
         conn = get_db()
         adm = conn.execute("SELECT * FROM admins WHERE username = ?", (username,)).fetchone()
+        ok = bool(adm and verify_and_upgrade_password(conn, "admins", adm["id"], adm["password_hash"], password))
         conn.close()
-        if adm and check_password_hash(adm["password_hash"], password):
+        if ok:
             session["admin_id"] = adm["id"]
             session["admin_user"] = adm["username"]
             session["admin_role"] = adm["role"]
@@ -1007,5 +1084,18 @@ def admin_export(target):
     )
 
 
+@app.route("/manifest.json")
+def manifest():
+    return send_from_directory(app.static_folder, "manifest.json", mimetype="application/manifest+json")
+
+
+@app.route("/sw.js")
+def service_worker():
+    resp = send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript")
+    resp.headers["Service-Worker-Allowed"] = "/"
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")

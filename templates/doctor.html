@@ -2,11 +2,20 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M7Health">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>M7Health Smart Clinic Triage - لوحة الطبيب</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -69,6 +78,7 @@
     <div class="alert">{{ error }}</div>
     {% endif %}
     <form action="{{ url_for('doctor') }}" method="POST" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field">
         <label for="pin">رمز الدخول</label>
         <input type="password" id="pin" name="pin" placeholder="••••" required autofocus>
@@ -286,6 +296,17 @@ var currentChartMode = 'home';
 var currentHomeReadings = [];
 var currentVisitList = [];
 
+function escHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function getCsrfToken() {
+  var m = document.querySelector('meta[name="csrf-token"]');
+  return m ? m.content : '';
+}
+
 function prioLabel(p) {
   if (p === 'High') return 'خطورة عالية';
   if (p === 'Moderate') return 'خطورة متوسطة';
@@ -325,15 +346,15 @@ function renderQueue() {
     el.innerHTML = activeList.map(function(p) {
       var active = p.id === selectedId ? ' active' : '';
       var codeStr = p.patient_code ? '#' + p.patient_code : '#' + p.id;
-      return '<div class="q-item' + active + '" onclick="selectPatient(' + p.id + ')">' +
+      return '<div class="q-item' + active + '" onclick="selectPatient(' + Number(p.id) + ')">' +
         '<div class="q-top">' +
-          '<span class="q-num">' + codeStr + '</span>' +
-          '<strong class="q-name">' + p.name + '</strong>' +
-          '<span class="prio-badge prio-' + p.priority.toLowerCase() + '">' + prioLabel(p.priority) + '</span>' +
+          '<span class="q-num">' + escHtml(codeStr) + '</span>' +
+          '<strong class="q-name">' + escHtml(p.name) + '</strong>' +
+          '<span class="prio-badge prio-' + escHtml(p.priority.toLowerCase()) + '">' + escHtml(prioLabel(p.priority)) + '</span>' +
         '</div>' +
         '<div class="q-bot">' +
-          '<span>السكر: ' + p.glucose + ' | BMI: ' + p.bmi + '</span>' +
-          '<span class="status-tag st-' + p.status.toLowerCase() + '">' + statusLabel(p.status) + '</span>' +
+          '<span>السكر: ' + escHtml(p.glucose) + ' | BMI: ' + escHtml(p.bmi) + '</span>' +
+          '<span class="status-tag st-' + escHtml(p.status.toLowerCase()) + '">' + escHtml(statusLabel(p.status)) + '</span>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -344,10 +365,10 @@ function renderQueue() {
     doneEl.innerHTML = doneList.map(function(p) {
       var active = p.id === selectedId ? ' active' : '';
       var codeStr = p.patient_code ? '#' + p.patient_code : '#' + p.id;
-      return '<div class="q-item' + active + '" style="opacity:0.75;" onclick="selectPatient(' + p.id + ')">' +
+      return '<div class="q-item' + active + '" style="opacity:0.75;" onclick="selectPatient(' + Number(p.id) + ')">' +
         '<div class="q-top">' +
-          '<span class="q-num">' + codeStr + '</span>' +
-          '<strong class="q-name">' + p.name + '</strong>' +
+          '<span class="q-num">' + escHtml(codeStr) + '</span>' +
+          '<strong class="q-name">' + escHtml(p.name) + '</strong>' +
           '<span class="status-tag st-done">تم الانتهاء</span>' +
         '</div>' +
       '</div>';
@@ -417,7 +438,7 @@ function showPatientDetail(p, visitsList) {
   }
 
   document.getElementById('d-reasons').innerHTML = p.top_reasons.map(function(r) {
-    return '<li>' + r + '</li>';
+    return '<li>' + escHtml(r) + '</li>';
   }).join('');
 
   var labs = p.priority === 'High'
@@ -434,9 +455,9 @@ function showPatientDetail(p, visitsList) {
   if (visitsList && visitsList.length) {
     document.getElementById('d-history-list').innerHTML = visitsList.map(function(v) {
       return '<div class="vh-row">' +
-        '<span>' + v.created_at + '</span>' +
-        '<span>سكر: ' + v.glucose + ' | BMI: ' + v.bmi + '</span>' +
-        '<strong>' + v.risk_score + '% (' + prioLabel(v.priority) + ')</strong>' +
+        '<span>' + escHtml(v.created_at) + '</span>' +
+        '<span>سكر: ' + escHtml(v.glucose) + ' | BMI: ' + escHtml(v.bmi) + '</span>' +
+        '<strong>' + escHtml(v.risk_score) + '% (' + escHtml(prioLabel(v.priority)) + ')</strong>' +
       '</div>';
     }).join('');
     histBlock.style.display = 'block';
@@ -466,7 +487,7 @@ function showPatientDetail(p, visitsList) {
       document.getElementById('d-home-table-wrap').innerHTML =
         '<table class="compare-table"><thead><tr><th>التاريخ</th><th>النوع</th><th>القراءة</th><th>ملاحظات</th></tr></thead><tbody>' +
         p.home_readings.map(function(hr) {
-          return '<tr><td>' + hr.recorded_at + '</td><td>' + hr.reading_type + '</td><td><strong>' + hr.glucose_value + '</strong></td><td>' + (hr.notes || '-') + '</td></tr>';
+          return '<tr><td>' + escHtml(hr.recorded_at) + '</td><td>' + escHtml(hr.reading_type) + '</td><td><strong>' + escHtml(hr.glucose_value) + '</strong></td><td>' + escHtml(hr.notes || '-') + '</td></tr>';
         }).join('') +
         '</tbody></table>';
     } else {
@@ -663,7 +684,7 @@ function changeStatus(status) {
   if (!selectedId) return;
   fetch('/api/patient/' + selectedId + '/status', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken()},
     body: JSON.stringify({status: status})
   }).then(function() { fetchQueue(); });
 }
@@ -688,7 +709,7 @@ function sendWhatsAppSummary(e) {
 
   fetch('/api/doctor/patient/' + currentPatient.id + '/phone', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken()},
     body: JSON.stringify({phone: rawPhone})
   }).then(function(r) {
     if (r.ok) {
@@ -745,5 +766,6 @@ fetchQueue();
 setInterval(fetchQueue, 10000);
 </script>
 {% endif %}
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}</script>
 </body>
 </html>
