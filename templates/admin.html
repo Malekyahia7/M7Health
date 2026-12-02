@@ -201,7 +201,7 @@
       <div class="panel-head"><h2>أحدث 50 زيارة للموقع</h2></div>
       <div class="admin-table-wrap">
         <table class="admin-table">
-          <thead><tr><th>الوقت</th><th>الصفحة</th><th>الجهاز والنظام</th><th>المتصفح</th><th>IP / اللغة</th><th>المستخدم</th><th>المصدر</th></tr></thead>
+          <thead><tr><th>الوقت</th><th>الصفحة</th><th>الجهاز والنظام</th><th>المتصفح</th><th>الموقع الجغرافي</th><th>IP / اللغة</th><th>المستخدم</th><th>المصدر</th></tr></thead>
           <tbody>
             {% for v in recent_visits %}
             <tr>
@@ -212,15 +212,20 @@
                 {% if v['os_name'] %}<small style="opacity:0.8;">{{ v['os_name'] }}</small>{% endif %}
               </td>
               <td>{{ v['browser'] or '-' }}</td>
+              <td class="geo-cell" data-ip="{{ v['ip_address'] or '' }}">
+                <span style="opacity:0.65;">جاري التحديد...</span>
+              </td>
               <td dir="ltr" style="text-align:right;">
-                <code>{{ v['ip_address'] or '-' }}</code>
+                {% if v['ip_address'] %}
+                <a href="https://ipinfo.io/{{ v['ip_address'] }}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline dotted;"><code>{{ v['ip_address'] }}</code></a>
+                {% else %}<code>-</code>{% endif %}
                 {% if v['language'] %}<small style="opacity:0.75;">({{ v['language'] }})</small>{% endif %}
               </td>
               <td>{{ v['username'] or ('زائر #' ~ v['visitor_hash'][:6]) }}</td>
               <td>{{ v['referrer'] or 'مباشر' }}</td>
             </tr>
             {% else %}
-            <tr><td colspan="7" class="empty-msg">لا توجد زيارات مسجلة بعد.</td></tr>
+            <tr><td colspan="8" class="empty-msg">لا توجد زيارات مسجلة بعد.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -442,6 +447,48 @@ function openAdminTab(name, btn) {
   document.getElementById('atab-' + name).classList.add('active');
   if (btn) btn.classList.add('active');
 }
+(function loadVisitorGeo() {
+  var cells = document.querySelectorAll('.geo-cell[data-ip]');
+  if (!cells.length) return;
+  var cache = {};
+  try { cache = JSON.parse(localStorage.getItem('m7_geo_cache') || '{}'); } catch(e) {}
+  function isPrivateIp(ip) {
+    return !ip || ip === '127.0.0.1' || ip === '::1' || ip.indexOf('192.168.') === 0 || ip.indexOf('10.') === 0;
+  }
+  function renderCell(cell, label) {
+    cell.textContent = label;
+  }
+  var uniqueIps = [];
+  cells.forEach(function(cell) {
+    var ip = (cell.getAttribute('data-ip') || '').trim();
+    if (isPrivateIp(ip)) {
+      renderCell(cell, ip ? 'شبكة محلية' : '-');
+    } else if (cache[ip]) {
+      renderCell(cell, cache[ip]);
+    } else if (uniqueIps.indexOf(ip) === -1) {
+      uniqueIps.push(ip);
+    }
+  });
+  uniqueIps.slice(0, 20).forEach(function(ip) {
+    fetch('https://ipwho.is/' + encodeURIComponent(ip))
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        var label = (d && d.success !== false && d.country)
+          ? ((d.flag && d.flag.emoji ? d.flag.emoji + ' ' : '') + (d.city ? d.city + '، ' : '') + d.country)
+          : 'غير معروف';
+        cache[ip] = label;
+        try { localStorage.setItem('m7_geo_cache', JSON.stringify(cache)); } catch(e) {}
+        document.querySelectorAll('.geo-cell[data-ip="' + ip + '"]').forEach(function(c) {
+          renderCell(c, label);
+        });
+      })
+      .catch(function() {
+        document.querySelectorAll('.geo-cell[data-ip="' + ip + '"]').forEach(function(c) {
+          renderCell(c, 'غير متاح');
+        });
+      });
+  });
+})();
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}</script>
 </body>
