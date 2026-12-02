@@ -451,12 +451,37 @@ function openAdminTab(name, btn) {
   var cells = document.querySelectorAll('.geo-cell[data-ip]');
   if (!cells.length) return;
   var cache = {};
-  try { cache = JSON.parse(localStorage.getItem('m7_geo_cache_v2') || '{}'); } catch(e) {}
+  try { cache = JSON.parse(localStorage.getItem('m7_geo_cache_v3') || '{}'); } catch(e) {}
   function isPrivateIp(ip) {
     return !ip || ip === '127.0.0.1' || ip === '::1' || ip.indexOf('192.168.') === 0 || ip.indexOf('10.') === 0;
   }
-  function renderCell(cell, label) {
-    cell.textContent = label;
+  function renderCell(cell, info) {
+    if (typeof info === 'string') {
+      cell.textContent = info;
+      return;
+    }
+    cell.textContent = '';
+    var mainSpan = document.createElement('span');
+    mainSpan.textContent = info.label;
+    cell.appendChild(mainSpan);
+    if (info.lat && info.lon) {
+      var mapLink = document.createElement('a');
+      mapLink.href = 'https://www.google.com/maps?q=' + encodeURIComponent(info.lat + ',' + info.lon);
+      mapLink.target = '_blank';
+      mapLink.rel = 'noopener';
+      mapLink.title = 'عرض على الخريطة (تقريبي)';
+      mapLink.textContent = ' 📍';
+      mapLink.style.textDecoration = 'none';
+      cell.appendChild(mapLink);
+    }
+    if (info.isp) {
+      var br = document.createElement('br');
+      var small = document.createElement('small');
+      small.style.opacity = '0.72';
+      small.textContent = info.isp;
+      cell.appendChild(br);
+      cell.appendChild(small);
+    }
   }
   var uniqueIps = [];
   cells.forEach(function(cell) {
@@ -479,13 +504,18 @@ function openAdminTab(name, btn) {
           if (d.region && d.region !== d.city) parts.push(d.region);
           parts.push(d.country);
         }
-        var label = parts.length
-          ? ((d.flag && d.flag.emoji ? d.flag.emoji + ' ' : '') + parts.join('، '))
+        var info = parts.length
+          ? {
+              label: (d.flag && d.flag.emoji ? d.flag.emoji + ' ' : '') + parts.join('، '),
+              isp: (d.connection && (d.connection.isp || d.connection.org)) || '',
+              lat: d.latitude || '',
+              lon: d.longitude || ''
+            }
           : 'غير معروف';
-        cache[ip] = label;
-        try { localStorage.setItem('m7_geo_cache_v2', JSON.stringify(cache)); } catch(e) {}
+        cache[ip] = info;
+        try { localStorage.setItem('m7_geo_cache_v3', JSON.stringify(cache)); } catch(e) {}
         document.querySelectorAll('.geo-cell[data-ip="' + ip + '"]').forEach(function(c) {
-          renderCell(c, label);
+          renderCell(c, info);
         });
       })
       .catch(function() {
