@@ -115,7 +115,16 @@
     </style>
 
     <div class="card" style="margin-bottom:18px;">
-      <div class="panel-head"><h2>ملخص الزيارات (آخر 7 أيام)</h2></div>
+      <div class="panel-head">
+        <div>
+          <h2>ملخص الزيارات (آخر 7 أيام)</h2>
+          <p class="sub" style="margin:4px 0 0; font-size:0.82rem; color:#0F766E;">✓ زيارات هذا الجهاز مستثناة تلقائياً من الإحصائيات (بصفتك المالك/المشرف)</p>
+        </div>
+        <form action="{{ url_for('admin_clear_visits') }}" method="POST" onsubmit="return confirm('هل تريد مسح سجل الزيارات بالكامل والبدء من الصفر؟');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn-del-sm">تصفير السجل</button>
+        </form>
+      </div>
       <div class="visit-kpis">
         <div class="visit-kpi">
           <span class="visit-kpi-val">{{ stats.today_visits }}</span>

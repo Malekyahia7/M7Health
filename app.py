@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 import pandas as pd
 from flask import (
     Flask, render_template, request, redirect, url_for,
-    session, jsonify, Response, send_from_directory, abort
+    session, jsonify, Response, send_from_directory, abort, make_response
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -128,6 +128,8 @@ def _parse_visitor_meta(ua: str):
 
 def _record_page_visit(resp):
     if request.method != "GET" or resp.status_code >= 400:
+        return
+    if session.get("admin_id") or request.cookies.get("m7_owner_ignore") == "1":
         return
     path = request.path or "/"
     if (
@@ -1146,7 +1148,7 @@ def admin():
         "max_daily": max_daily,
     }
 
-    return render_template(
+    resp = make_response(render_template(
         "admin.html",
         authenticated=True,
         stats=stats,
@@ -1162,7 +1164,20 @@ def admin():
         active_tab=request.args.get("tab", "visits"),
         msg=request.args.get("msg"),
         err=request.args.get("err"),
-    )
+    ))
+    resp.set_cookie("m7_owner_ignore", "1", max_age=31536000, httponly=True, samesite="Lax")
+    return resp
+
+
+@app.route("/admin/clear_visits", methods=["POST"])
+def admin_clear_visits():
+    if "admin_id" not in session:
+        return redirect(url_for("admin"))
+    conn = get_db()
+    conn.execute("DELETE FROM page_visits")
+    conn.commit()
+    conn.close()
+    return redirect(url_for("admin", tab="visits", msg="تم تصفير سجل الزيارات."))
 
 
 @app.route("/admin/logout")
