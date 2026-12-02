@@ -676,3 +676,23 @@ body.dark-mode .splash-note {
 @keyframes splashFadeUp {
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* === New M7Health Logo Emblem === */
+.nav-emblem {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+.splash-emblem {
+  width: 78px;
+  height: 78px;
+  border-radius: 18px;
+  object-fit: cover;
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.22);
+  opacity: 0;
+  transform: translateY(6px);
+  animation: splashFadeUp 0.5s ease 0.8s forwards;
+}
