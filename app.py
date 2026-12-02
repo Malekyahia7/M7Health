@@ -4,10 +4,12 @@ import csv
 import hmac
 import json
 import pickle
+import hashlib
 import secrets
 import sqlite3
 import warnings
-from datetime import datetime
+from datetime import datetime, timedelta
+from urllib.parse import urlparse
 import pandas as pd
 from flask import (
     Flask, render_template, request, redirect, url_for,
@@ -77,7 +79,63 @@ def add_security_headers(resp):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "SAMEORIGIN"
     resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    _record_page_visit(resp)
     return resp
+
+
+def _detect_device_type(ua: str) -> str:
+    low = ua.lower()
+    if any(b in low for b in ("bot", "crawler", "spider", "curl/", "python-urllib", "wget")):
+        return "Bot"
+    if any(t in low for t in ("ipad", "tablet", "kindle")):
+        return "Tablet"
+    if any(m in low for m in ("mobi", "android", "iphone", "ipod")):
+        return "Mobile"
+    return "Desktop"
+
+
+def _record_page_visit(resp):
+    if request.method != "GET" or resp.status_code >= 400:
+        return
+    path = request.path or "/"
+    if (
+        path.startswith(("/static/", "/api/", "/admin", "/.well-known/"))
+        or path in ("/sw.js", "/manifest.json", "/favicon.ico", "/robots.txt")
+    ):
+        return
+    ua = request.headers.get("User-Agent", "")
+    device = _detect_device_type(ua)
+    if device == "Bot":
+        return
+    try:
+        forwarded = request.headers.get("X-Forwarded-For", "")
+        client_ip = forwarded.split(",")[0].strip() if forwarded else (request.remote_addr or "")
+        visitor_hash = hashlib.sha256(f"{client_ip}|{ua}".encode("utf-8")).hexdigest()[:16]
+        now = datetime.now()
+        ref = request.headers.get("Referer", "")
+        ref_host = urlparse(ref).netloc if ref else ""
+        if ref_host == request.host:
+            ref_host = "داخلي"
+        conn = get_db()
+        conn.execute(
+            """
+            INSERT INTO page_visits (visited_at, visit_date, path, visitor_hash, device_type, user_id, referrer)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                now.strftime("%Y-%m-%d %H:%M:%S"),
+                now.strftime("%Y-%m-%d"),
+                path[:120],
+                visitor_hash,
+                device,
+                session.get("user_id"),
+                ref_host[:120],
+            ),
+        )
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
 
 
 @app.errorhandler(500)
@@ -171,6 +229,19 @@ def init_db():
             created_at TEXT NOT NULL
         )
     """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS page_visits (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            visited_at TEXT NOT NULL,
+            visit_date TEXT NOT NULL,
+            path TEXT NOT NULL,
+            visitor_hash TEXT NOT NULL,
+            device_type TEXT NOT NULL,
+            user_id INTEGER,
+            referrer TEXT
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_visits_date ON page_visits (visit_date)")
     has_admin = conn.execute("SELECT COUNT(*) AS c FROM admins").fetchone()["c"]
     if has_admin == 0:
         default_user = os.environ.get("ADMIN_USER", "malek")
@@ -945,6 +1016,64 @@ def admin():
         ORDER BY a.id DESC LIMIT 100
     """).fetchall()
     admins_list = c_main.execute("SELECT id, username, role, created_at FROM admins ORDER BY id ASC").fetchall()
+
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    week_ago_str = (datetime.now() - timedelta(days=6)).strftime("%Y-%m-%d")
+    v_totals = c_main.execute(
+        "SELECT COUNT(*) AS total_visits, COUNT(DISTINCT visitor_hash) AS unique_visitors FROM page_visits"
+    ).fetchone()
+    v_today = c_main.execute(
+        "SELECT COUNT(*) AS today_visits, COUNT(DISTINCT visitor_hash) AS today_unique FROM page_visits WHERE visit_date = ?",
+        (today_str,),
+    ).fetchone()
+    daily_rows = c_main.execute(
+        """
+        SELECT visit_date, COUNT(*) AS visits, COUNT(DISTINCT visitor_hash) AS uniques
+        FROM page_visits
+        WHERE visit_date >= ?
+        GROUP BY visit_date
+        ORDER BY visit_date ASC
+        """,
+        (week_ago_str,),
+    ).fetchall()
+    daily_map = {r["visit_date"]: r for r in daily_rows}
+    daily_visits = []
+    max_daily = 1
+    for offset in range(6, -1, -1):
+        d = (datetime.now() - timedelta(days=offset)).strftime("%Y-%m-%d")
+        row = daily_map.get(d)
+        cnt = row["visits"] if row else 0
+        uniq = row["uniques"] if row else 0
+        if cnt > max_daily:
+            max_daily = cnt
+        daily_visits.append({"date": d[5:], "full_date": d, "visits": cnt, "uniques": uniq})
+
+    top_pages = c_main.execute(
+        """
+        SELECT path, COUNT(*) AS visits, COUNT(DISTINCT visitor_hash) AS uniques
+        FROM page_visits
+        GROUP BY path
+        ORDER BY visits DESC
+        LIMIT 10
+        """
+    ).fetchall()
+    device_stats = c_main.execute(
+        """
+        SELECT device_type, COUNT(*) AS visits
+        FROM page_visits
+        GROUP BY device_type
+        ORDER BY visits DESC
+        """
+    ).fetchall()
+    recent_visits = c_main.execute(
+        """
+        SELECT pv.visited_at, pv.path, pv.device_type, pv.visitor_hash, pv.referrer, u.username
+        FROM page_visits pv
+        LEFT JOIN users u ON u.id = pv.user_id
+        ORDER BY pv.id DESC
+        LIMIT 50
+        """
+    ).fetchall()
     c_main.close()
 
     c_clinic = get_clinic_db()
@@ -957,6 +1086,12 @@ def admin():
         "assessments": len(assessments),
         "patients": len(patients),
         "readings": len(readings),
+        "total_visits": v_totals["total_visits"] or 0,
+        "unique_visitors": v_totals["unique_visitors"] or 0,
+        "today_visits": v_today["today_visits"] or 0,
+        "today_unique": v_today["today_unique"] or 0,
+        "week_visits": sum(d["visits"] for d in daily_visits),
+        "max_daily": max_daily,
     }
 
     return render_template(
@@ -968,7 +1103,11 @@ def admin():
         patients=patients,
         readings=readings,
         admins_list=admins_list,
-        active_tab=request.args.get("tab", "users"),
+        daily_visits=daily_visits,
+        top_pages=top_pages,
+        device_stats=device_stats,
+        recent_visits=recent_visits,
+        active_tab=request.args.get("tab", "visits"),
         msg=request.args.get("msg"),
         err=request.args.get("err"),
     )

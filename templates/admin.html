@@ -63,6 +63,14 @@
 
   <section class="admin-stats">
     <div class="card stat-card">
+      <span class="stat-lbl">زيارات اليوم</span>
+      <span class="stat-num stat-teal">{{ stats.today_visits }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-lbl">الزوار الفريدون</span>
+      <span class="stat-num">{{ stats.unique_visitors }}</span>
+    </div>
+    <div class="card stat-card">
       <span class="stat-lbl">المستخدمون المسجلون</span>
       <span class="stat-num">{{ stats.users }}</span>
     </div>
@@ -81,11 +89,127 @@
   </section>
 
   <div class="admin-tabs">
+    <button type="button" class="atab {% if active_tab == 'visits' %}active{% endif %}" onclick="openAdminTab('visits', this)">إحصائيات الزوار</button>
     <button type="button" class="atab {% if active_tab == 'users' %}active{% endif %}" onclick="openAdminTab('users', this)">المستخدمون والتقييمات</button>
     <button type="button" class="atab {% if active_tab == 'patients' %}active{% endif %}" onclick="openAdminTab('patients', this)">مرضى العيادة</button>
     <button type="button" class="atab {% if active_tab == 'readings' %}active{% endif %}" onclick="openAdminTab('readings', this)">القياسات المنزلية</button>
     <button type="button" class="atab {% if active_tab == 'admins' %}active{% endif %}" onclick="openAdminTab('admins', this)">إدارة المشرفين</button>
   </div>
+
+  <!-- Tab 0: Visitor Analytics -->
+  <section id="atab-visits" class="apanel {% if active_tab == 'visits' %}active{% endif %}">
+    <style>
+      .visit-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+      .visit-kpi { background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2); border-radius: 12px; padding: 14px; text-align: center; }
+      .visit-kpi-val { display: block; font-size: 1.65rem; font-weight: 700; color: #0F766E; }
+      body.dark-mode .visit-kpi-val { color: #34D399; }
+      .visit-kpi-lbl { font-size: 0.84rem; opacity: 0.8; }
+      .chart-bars { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; height: 165px; padding: 14px 6px 4px; border-bottom: 1px solid rgba(148,163,184,0.25); }
+      .chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+      .chart-count { font-size: 0.75rem; font-weight: 700; opacity: 0.85; }
+      .chart-bar { width: 100%; max-width: 38px; min-height: 4px; border-radius: 8px 8px 2px 2px; background: linear-gradient(180deg, #10B981, #0F766E); transition: height 0.3s ease; }
+      .chart-date { font-size: 0.75rem; opacity: 0.7; direction: ltr; }
+      .visits-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-bottom: 18px; }
+      .dev-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: rgba(15,118,110,0.12); color: #0F766E; }
+      body.dark-mode .dev-pill { background: rgba(52,211,153,0.16); color: #34D399; }
+    </style>
+
+    <div class="card" style="margin-bottom:18px;">
+      <div class="panel-head"><h2>ملخص الزيارات (آخر 7 أيام)</h2></div>
+      <div class="visit-kpis">
+        <div class="visit-kpi">
+          <span class="visit-kpi-val">{{ stats.today_visits }}</span>
+          <span class="visit-kpi-lbl">زيارات اليوم ({{ stats.today_unique }} فريد)</span>
+        </div>
+        <div class="visit-kpi">
+          <span class="visit-kpi-val">{{ stats.week_visits }}</span>
+          <span class="visit-kpi-lbl">زيارات آخر 7 أيام</span>
+        </div>
+        <div class="visit-kpi">
+          <span class="visit-kpi-val">{{ stats.total_visits }}</span>
+          <span class="visit-kpi-lbl">إجمالي الزيارات</span>
+        </div>
+        <div class="visit-kpi">
+          <span class="visit-kpi-val">{{ stats.unique_visitors }}</span>
+          <span class="visit-kpi-lbl">إجمالي الزوار الفريدين</span>
+        </div>
+      </div>
+
+      <div class="chart-bars">
+        {% for d in daily_visits %}
+        {% set pct = ((d.visits / stats.max_daily) * 100) | round(0) | int if stats.max_daily else 0 %}
+        <div class="chart-col" title="{{ d.full_date }}: {{ d.visits }} زيارة ({{ d.uniques }} فريد)">
+          <span class="chart-count">{{ d.visits }}</span>
+          <div class="chart-bar" style="height: {{ pct if pct > 4 else 4 }}%;"></div>
+          <span class="chart-date">{{ d.date }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="visits-split">
+      <div class="card">
+        <div class="panel-head"><h2>أكثر الصفحات زيارة</h2></div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead><tr><th>الصفحة</th><th>الزيارات</th><th>زوار فريدون</th></tr></thead>
+            <tbody>
+              {% for p in top_pages %}
+              <tr>
+                <td dir="ltr" style="text-align:right;"><code>{{ p['path'] }}</code></td>
+                <td><strong>{{ p['visits'] }}</strong></td>
+                <td>{{ p['uniques'] }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="3" class="empty-msg">لا توجد زيارات مسجلة بعد.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-head"><h2>الأجهزة المستخدمة</h2></div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead><tr><th>نوع الجهاز</th><th>عدد الزيارات</th></tr></thead>
+            <tbody>
+              {% for dev in device_stats %}
+              <tr>
+                <td><span class="dev-pill">{{ 'موبايل' if dev['device_type'] == 'Mobile' else ('تابلت' if dev['device_type'] == 'Tablet' else 'كمبيوتر') }}</span></td>
+                <td><strong>{{ dev['visits'] }}</strong></td>
+              </tr>
+              {% else %}
+              <tr><td colspan="2" class="empty-msg">لا توجد بيانات أجهزة بعد.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="panel-head"><h2>أحدث 50 زيارة للموقع</h2></div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>الوقت</th><th>الصفحة</th><th>الجهاز</th><th>المستخدم</th><th>المصدر</th></tr></thead>
+          <tbody>
+            {% for v in recent_visits %}
+            <tr>
+              <td dir="ltr" style="text-align:right;">{{ v['visited_at'] }}</td>
+              <td dir="ltr" style="text-align:right;"><code>{{ v['path'] }}</code></td>
+              <td><span class="dev-pill">{{ 'موبايل' if v['device_type'] == 'Mobile' else ('تابلت' if v['device_type'] == 'Tablet' else 'كمبيوتر') }}</span></td>
+              <td>{{ v['username'] or ('زائر #' ~ v['visitor_hash'][:6]) }}</td>
+              <td>{{ v['referrer'] or 'مباشر' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty-msg">لا توجد زيارات مسجلة بعد.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 
   <!-- Tab 1: Users & Assessments -->
   <section id="atab-users" class="apanel {% if active_tab == 'users' %}active{% endif %}">
