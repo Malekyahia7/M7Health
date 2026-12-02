@@ -451,7 +451,7 @@ function openAdminTab(name, btn) {
   var cells = document.querySelectorAll('.geo-cell[data-ip]');
   if (!cells.length) return;
   var cache = {};
-  try { cache = JSON.parse(localStorage.getItem('m7_geo_cache') || '{}'); } catch(e) {}
+  try { cache = JSON.parse(localStorage.getItem('m7_geo_cache_v2') || '{}'); } catch(e) {}
   function isPrivateIp(ip) {
     return !ip || ip === '127.0.0.1' || ip === '::1' || ip.indexOf('192.168.') === 0 || ip.indexOf('10.') === 0;
   }
@@ -473,11 +473,17 @@ function openAdminTab(name, btn) {
     fetch('https://ipwho.is/' + encodeURIComponent(ip))
       .then(function(r) { return r.json(); })
       .then(function(d) {
-        var label = (d && d.success !== false && d.country)
-          ? ((d.flag && d.flag.emoji ? d.flag.emoji + ' ' : '') + (d.city ? d.city + '، ' : '') + d.country)
+        var parts = [];
+        if (d && d.success !== false && d.country) {
+          if (d.city) parts.push(d.city);
+          if (d.region && d.region !== d.city) parts.push(d.region);
+          parts.push(d.country);
+        }
+        var label = parts.length
+          ? ((d.flag && d.flag.emoji ? d.flag.emoji + ' ' : '') + parts.join('، '))
           : 'غير معروف';
         cache[ip] = label;
-        try { localStorage.setItem('m7_geo_cache', JSON.stringify(cache)); } catch(e) {}
+        try { localStorage.setItem('m7_geo_cache_v2', JSON.stringify(cache)); } catch(e) {}
         document.querySelectorAll('.geo-cell[data-ip="' + ip + '"]').forEach(function(c) {
           renderCell(c, label);
         });
