@@ -198,8 +198,56 @@
     </div>
 
     <div class="card">
-      <div class="panel-head"><h2>أحدث 50 زيارة للموقع</h2></div>
-      <div class="admin-table-wrap">
+      <div class="panel-head" style="flex-wrap:wrap; gap:10px;">
+        <h2>سجل الزوار الحقيقيين (بدون البوتات)</h2>
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="btn-view-grouped" class="atab active" onclick="toggleVisitView('grouped')">ملخص الأشخاص (سطر لكل شخص)</button>
+          <button type="button" id="btn-view-detailed" class="atab" onclick="toggleVisitView('detailed')">السجل التفصيلي (بالثانية)</button>
+        </div>
+      </div>
+
+      <div id="visits-grouped" class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>آخر ظهور</th><th>الزائر</th><th>الموقع الجغرافي والشبكة</th><th>الجهاز والنظام</th><th>الصفحات المفتوحة</th><th>إجراء</th></tr></thead>
+          <tbody>
+            {% for g in grouped_visitors %}
+            <tr>
+              <td dir="ltr" style="text-align:right; white-space:nowrap;">{{ g['last_seen'] }}</td>
+              <td>
+                <strong>{{ g['username'] or ('زائر #' ~ g['visitor_hash'][:6]) }}</strong>
+                {% if g['is_app'] %}<br><span class="dev-pill" style="font-size:0.72rem;">📱 تطبيق أندرويد</span>{% endif %}
+                {% if g['ip_address'] %}<br><a href="https://ipinfo.io/{{ g['ip_address'] }}" target="_blank" rel="noopener" style="font-size:0.75rem;opacity:0.75;color:inherit;" dir="ltr"><code>{{ g['ip_address'] }}</code></a>{% endif %}
+              </td>
+              <td class="geo-cell" data-ip="{{ g['ip_address'] or '' }}">
+                <span style="opacity:0.65;">جاري التحديد...</span>
+              </td>
+              <td>
+                <span class="dev-pill">{{ 'موبايل' if g['device_type'] == 'Mobile' else ('تابلت' if g['device_type'] == 'Tablet' else 'كمبيوتر') }}</span>
+                <small style="opacity:0.85;">{{ g['os_name'] or '' }} · {{ g['browser'] or '' }}</small>
+                {% if g['language'] %}<br><small style="opacity:0.68;" dir="ltr">{{ g['language'] }}</small>{% endif %}
+              </td>
+              <td>
+                <strong>{{ g['page_views'] }}</strong> زيارة
+                <br><small dir="ltr" style="opacity:0.8;"><code>{{ g['pages_list'] }}</code></small>
+              </td>
+              <td>
+                {% if g['ip_address'] %}
+                <form action="{{ url_for('admin_ignore_ip') }}" method="POST" onsubmit="return confirm('تجاهل وحذف جميع زيارات هذا الجهاز نهائياً؟');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="ip_address" value="{{ g['ip_address'] }}">
+                  <button type="submit" class="btn-del-sm">ده جهازي (تجاهل)</button>
+                </form>
+                {% else %}-{% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="empty-msg">لا توجد زيارات حقيقية مسجلة بعد.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div id="visits-detailed" class="admin-table-wrap" style="display:none;">
         <table class="admin-table">
           <thead><tr><th>الوقت</th><th>الصفحة</th><th>الجهاز والنظام</th><th>المتصفح</th><th>الموقع الجغرافي</th><th>IP / اللغة</th><th>المستخدم</th><th>المصدر</th></tr></thead>
           <tbody>
@@ -446,6 +494,24 @@ function openAdminTab(name, btn) {
   document.querySelectorAll('.atab').forEach(function(b) { b.classList.remove('active'); });
   document.getElementById('atab-' + name).classList.add('active');
   if (btn) btn.classList.add('active');
+}
+function toggleVisitView(mode) {
+  var g = document.getElementById('visits-grouped');
+  var d = document.getElementById('visits-detailed');
+  var bg = document.getElementById('btn-view-grouped');
+  var bd = document.getElementById('btn-view-detailed');
+  if (!g || !d) return;
+  if (mode === 'detailed') {
+    g.style.display = 'none';
+    d.style.display = 'block';
+    bg.classList.remove('active');
+    bd.classList.add('active');
+  } else {
+    g.style.display = 'block';
+    d.style.display = 'none';
+    bd.classList.remove('active');
+    bg.classList.add('active');
+  }
 }
 (function loadVisitorGeo() {
   var cells = document.querySelectorAll('.geo-cell[data-ip]');

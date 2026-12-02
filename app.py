@@ -84,8 +84,13 @@ def add_security_headers(resp):
 
 
 def _detect_device_type(ua: str) -> str:
-    low = ua.lower()
-    if any(b in low for b in ("bot", "crawler", "spider", "curl/", "python-urllib", "wget")):
+    low = (ua or "").strip().lower()
+    if not low or any(b in low for b in (
+        "bot", "crawler", "spider", "curl/", "python-urllib", "python-requests",
+        "wget", "headless", "lighthouse", "pagespeed", "pingdom", "uptime",
+        "facebookexternalhit", "whatsapp", "telegram", "slackbot", "discordbot",
+        "preview", "java/", "go-http-client", "axios", "node-fetch", "okhttp"
+    )):
         return "Bot"
     if any(t in low for t in ("ipad", "tablet", "kindle")):
         return "Tablet"
@@ -144,8 +149,10 @@ def _record_page_visit(resp):
     try:
         forwarded = request.headers.get("X-Forwarded-For", "")
         client_ip = forwarded.split(",")[0].strip() if forwarded else (request.remote_addr or "")
-        visitor_hash = hashlib.sha256(f"{client_ip}|{ua}".encode("utf-8")).hexdigest()[:16]
         os_name, browser = _parse_visitor_meta(ua)
+        if os_name == "أخرى" or browser == "أخرى":
+            return
+        visitor_hash = hashlib.sha256(f"{client_ip}|{ua}".encode("utf-8")).hexdigest()[:16]
         lang_hdr = request.headers.get("Accept-Language", "")
         lang = lang_hdr.split(",")[0].split(";")[0].strip()[:20] if lang_hdr else ""
         now = datetime.now()
@@ -154,6 +161,9 @@ def _record_page_visit(resp):
         if ref_host == request.host:
             ref_host = "داخلي"
         conn = get_db()
+        if client_ip and conn.execute("SELECT 1 FROM ignored_ips WHERE ip_address = ?", (client_ip[:45],)).fetchone():
+            conn.close()
+            return
         conn.execute(
             """
             INSERT INTO page_visits (
@@ -295,6 +305,12 @@ def init_db():
         except sqlite3.OperationalError:
             pass
     conn.execute("CREATE INDEX IF NOT EXISTS idx_visits_date ON page_visits (visit_date)")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS ignored_ips (
+            ip_address TEXT PRIMARY KEY,
+            created_at TEXT NOT NULL
+        )
+    """)
     has_admin = conn.execute("SELECT COUNT(*) AS c FROM admins").fetchone()["c"]
     if has_admin == 0:
         default_user = os.environ.get("ADMIN_USER", "malek")
@@ -1072,18 +1088,19 @@ def admin():
 
     today_str = datetime.now().strftime("%Y-%m-%d")
     week_ago_str = (datetime.now() - timedelta(days=6)).strftime("%Y-%m-%d")
+    human_where = "COALESCE(browser, '') != 'أخرى' AND COALESCE(os_name, '') != 'أخرى'"
     v_totals = c_main.execute(
-        "SELECT COUNT(*) AS total_visits, COUNT(DISTINCT visitor_hash) AS unique_visitors FROM page_visits"
+        f"SELECT COUNT(*) AS total_visits, COUNT(DISTINCT COALESCE(NULLIF(ip_address, ''), visitor_hash)) AS unique_visitors FROM page_visits WHERE {human_where}"
     ).fetchone()
     v_today = c_main.execute(
-        "SELECT COUNT(*) AS today_visits, COUNT(DISTINCT visitor_hash) AS today_unique FROM page_visits WHERE visit_date = ?",
+        f"SELECT COUNT(*) AS today_visits, COUNT(DISTINCT COALESCE(NULLIF(ip_address, ''), visitor_hash)) AS today_unique FROM page_visits WHERE visit_date = ? AND {human_where}",
         (today_str,),
     ).fetchone()
     daily_rows = c_main.execute(
-        """
-        SELECT visit_date, COUNT(*) AS visits, COUNT(DISTINCT visitor_hash) AS uniques
+        f"""
+        SELECT visit_date, COUNT(*) AS visits, COUNT(DISTINCT COALESCE(NULLIF(ip_address, ''), visitor_hash)) AS uniques
         FROM page_visits
-        WHERE visit_date >= ?
+        WHERE visit_date >= ? AND {human_where}
         GROUP BY visit_date
         ORDER BY visit_date ASC
         """,
@@ -1102,28 +1119,55 @@ def admin():
         daily_visits.append({"date": d[5:], "full_date": d, "visits": cnt, "uniques": uniq})
 
     top_pages = c_main.execute(
-        """
-        SELECT path, COUNT(*) AS visits, COUNT(DISTINCT visitor_hash) AS uniques
+        f"""
+        SELECT path, COUNT(*) AS visits, COUNT(DISTINCT COALESCE(NULLIF(ip_address, ''), visitor_hash)) AS uniques
         FROM page_visits
+        WHERE {human_where}
         GROUP BY path
         ORDER BY visits DESC
         LIMIT 10
         """
     ).fetchall()
     device_stats = c_main.execute(
-        """
+        f"""
         SELECT device_type, COUNT(*) AS visits
         FROM page_visits
+        WHERE {human_where}
         GROUP BY device_type
         ORDER BY visits DESC
         """
     ).fetchall()
-    recent_visits = c_main.execute(
+    grouped_visitors = c_main.execute(
+        f"""
+        SELECT
+            COALESCE(NULLIF(pv.ip_address, ''), pv.visitor_hash) AS visitor_key,
+            MAX(pv.ip_address) AS ip_address,
+            MAX(pv.visitor_hash) AS visitor_hash,
+            MAX(pv.visited_at) AS last_seen,
+            MIN(pv.visited_at) AS first_seen,
+            COUNT(*) AS page_views,
+            GROUP_CONCAT(DISTINCT pv.path) AS pages_list,
+            MAX(pv.device_type) AS device_type,
+            MAX(pv.os_name) AS os_name,
+            MAX(pv.browser) AS browser,
+            MAX(pv.language) AS language,
+            MAX(u.username) AS username,
+            MAX(CASE WHEN pv.referrer LIKE '%m7health.twa%' THEN 1 ELSE 0 END) AS is_app
+        FROM page_visits pv
+        LEFT JOIN users u ON u.id = pv.user_id
+        WHERE {human_where}
+        GROUP BY visitor_key
+        ORDER BY last_seen DESC
+        LIMIT 50
         """
+    ).fetchall()
+    recent_visits = c_main.execute(
+        f"""
         SELECT pv.visited_at, pv.path, pv.device_type, pv.visitor_hash, pv.referrer,
                pv.ip_address, pv.os_name, pv.browser, pv.language, u.username
         FROM page_visits pv
         LEFT JOIN users u ON u.id = pv.user_id
+        WHERE {human_where}
         ORDER BY pv.id DESC
         LIMIT 50
         """
@@ -1160,6 +1204,7 @@ def admin():
         daily_visits=daily_visits,
         top_pages=top_pages,
         device_stats=device_stats,
+        grouped_visitors=grouped_visitors,
         recent_visits=recent_visits,
         active_tab=request.args.get("tab", "visits"),
         msg=request.args.get("msg"),
@@ -1178,6 +1223,23 @@ def admin_clear_visits():
     conn.commit()
     conn.close()
     return redirect(url_for("admin", tab="visits", msg="تم تصفير سجل الزيارات."))
+
+
+@app.route("/admin/ignore_ip", methods=["POST"])
+def admin_ignore_ip():
+    if "admin_id" not in session:
+        return redirect(url_for("admin"))
+    ip = request.form.get("ip_address", "").strip()[:45]
+    if ip:
+        conn = get_db()
+        conn.execute(
+            "INSERT OR IGNORE INTO ignored_ips (ip_address, created_at) VALUES (?, ?)",
+            (ip, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.execute("DELETE FROM page_visits WHERE ip_address = ?", (ip,))
+        conn.commit()
+        conn.close()
+    return redirect(url_for("admin", tab="visits", msg=f"تم تجاهل وحذف زيارات {ip}."))
 
 
 @app.route("/admin/logout")
