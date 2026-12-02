@@ -192,18 +192,26 @@
       <div class="panel-head"><h2>أحدث 50 زيارة للموقع</h2></div>
       <div class="admin-table-wrap">
         <table class="admin-table">
-          <thead><tr><th>الوقت</th><th>الصفحة</th><th>الجهاز</th><th>المستخدم</th><th>المصدر</th></tr></thead>
+          <thead><tr><th>الوقت</th><th>الصفحة</th><th>الجهاز والنظام</th><th>المتصفح</th><th>IP / اللغة</th><th>المستخدم</th><th>المصدر</th></tr></thead>
           <tbody>
             {% for v in recent_visits %}
             <tr>
-              <td dir="ltr" style="text-align:right;">{{ v['visited_at'] }}</td>
+              <td dir="ltr" style="text-align:right; white-space:nowrap;">{{ v['visited_at'] }}</td>
               <td dir="ltr" style="text-align:right;"><code>{{ v['path'] }}</code></td>
-              <td><span class="dev-pill">{{ 'موبايل' if v['device_type'] == 'Mobile' else ('تابلت' if v['device_type'] == 'Tablet' else 'كمبيوتر') }}</span></td>
+              <td>
+                <span class="dev-pill">{{ 'موبايل' if v['device_type'] == 'Mobile' else ('تابلت' if v['device_type'] == 'Tablet' else 'كمبيوتر') }}</span>
+                {% if v['os_name'] %}<small style="opacity:0.8;">{{ v['os_name'] }}</small>{% endif %}
+              </td>
+              <td>{{ v['browser'] or '-' }}</td>
+              <td dir="ltr" style="text-align:right;">
+                <code>{{ v['ip_address'] or '-' }}</code>
+                {% if v['language'] %}<small style="opacity:0.75;">({{ v['language'] }})</small>{% endif %}
+              </td>
               <td>{{ v['username'] or ('زائر #' ~ v['visitor_hash'][:6]) }}</td>
               <td>{{ v['referrer'] or 'مباشر' }}</td>
             </tr>
             {% else %}
-            <tr><td colspan="5" class="empty-msg">لا توجد زيارات مسجلة بعد.</td></tr>
+            <tr><td colspan="7" class="empty-msg">لا توجد زيارات مسجلة بعد.</td></tr>
             {% endfor %}
           </tbody>
         </table>

@@ -94,6 +94,38 @@ def _detect_device_type(ua: str) -> str:
     return "Desktop"
 
 
+def _parse_visitor_meta(ua: str):
+    low = ua.lower()
+    if "android" in low:
+        os_name = "Android"
+    elif any(x in low for x in ("iphone", "ipad", "ipod")):
+        os_name = "iOS"
+    elif "windows" in low:
+        os_name = "Windows"
+    elif "mac os" in low or "macintosh" in low:
+        os_name = "macOS"
+    elif "linux" in low:
+        os_name = "Linux"
+    else:
+        os_name = "أخرى"
+
+    if "samsungbrowser" in low:
+        browser = "Samsung"
+    elif "edg" in low:
+        browser = "Edge"
+    elif "opr/" in low or "opera" in low:
+        browser = "Opera"
+    elif "firefox" in low or "fxios" in low:
+        browser = "Firefox"
+    elif "chrome" in low or "crios" in low:
+        browser = "Chrome (App)" if "; wv)" in low else "Chrome"
+    elif "safari" in low:
+        browser = "Safari"
+    else:
+        browser = "أخرى"
+    return os_name, browser
+
+
 def _record_page_visit(resp):
     if request.method != "GET" or resp.status_code >= 400:
         return
@@ -111,6 +143,9 @@ def _record_page_visit(resp):
         forwarded = request.headers.get("X-Forwarded-For", "")
         client_ip = forwarded.split(",")[0].strip() if forwarded else (request.remote_addr or "")
         visitor_hash = hashlib.sha256(f"{client_ip}|{ua}".encode("utf-8")).hexdigest()[:16]
+        os_name, browser = _parse_visitor_meta(ua)
+        lang_hdr = request.headers.get("Accept-Language", "")
+        lang = lang_hdr.split(",")[0].split(";")[0].strip()[:20] if lang_hdr else ""
         now = datetime.now()
         ref = request.headers.get("Referer", "")
         ref_host = urlparse(ref).netloc if ref else ""
@@ -119,8 +154,11 @@ def _record_page_visit(resp):
         conn = get_db()
         conn.execute(
             """
-            INSERT INTO page_visits (visited_at, visit_date, path, visitor_hash, device_type, user_id, referrer)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO page_visits (
+                visited_at, visit_date, path, visitor_hash, device_type,
+                user_id, referrer, ip_address, os_name, browser, language
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 now.strftime("%Y-%m-%d %H:%M:%S"),
@@ -130,6 +168,10 @@ def _record_page_visit(resp):
                 device,
                 session.get("user_id"),
                 ref_host[:120],
+                client_ip[:45],
+                os_name,
+                browser,
+                lang,
             ),
         )
         conn.commit()
@@ -238,9 +280,18 @@ def init_db():
             visitor_hash TEXT NOT NULL,
             device_type TEXT NOT NULL,
             user_id INTEGER,
-            referrer TEXT
+            referrer TEXT,
+            ip_address TEXT,
+            os_name TEXT,
+            browser TEXT,
+            language TEXT
         )
     """)
+    for col_def in ("ip_address TEXT", "os_name TEXT", "browser TEXT", "language TEXT"):
+        try:
+            conn.execute(f"ALTER TABLE page_visits ADD COLUMN {col_def}")
+        except sqlite3.OperationalError:
+            pass
     conn.execute("CREATE INDEX IF NOT EXISTS idx_visits_date ON page_visits (visit_date)")
     has_admin = conn.execute("SELECT COUNT(*) AS c FROM admins").fetchone()["c"]
     if has_admin == 0:
@@ -1067,7 +1118,8 @@ def admin():
     ).fetchall()
     recent_visits = c_main.execute(
         """
-        SELECT pv.visited_at, pv.path, pv.device_type, pv.visitor_hash, pv.referrer, u.username
+        SELECT pv.visited_at, pv.path, pv.device_type, pv.visitor_hash, pv.referrer,
+               pv.ip_address, pv.os_name, pv.browser, pv.language, u.username
         FROM page_visits pv
         LEFT JOIN users u ON u.id = pv.user_id
         ORDER BY pv.id DESC
