@@ -1097,5 +1097,13 @@ def service_worker():
     return resp
 
 
+@app.route("/.well-known/assetlinks.json")
+def assetlinks():
+    path = os.path.join(app.static_folder, "assetlinks.json")
+    if not os.path.exists(path):
+        abort(404)
+    return send_from_directory(app.static_folder, "assetlinks.json", mimetype="application/json")
+
+
 if __name__ == "__main__":
     app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
