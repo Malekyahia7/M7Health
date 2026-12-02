@@ -3,6 +3,9 @@
       "target": {
         "namespace": "android_app",
         "package_name": "com.pythonanywhere.m7health.twa",
-        "sha256_cert_fingerprints": ["E4:19:EB:58:B5:EE:E8:F3:4A:98:3E:9F:24:2A:D9:23:A2:61:FF:E4:11:F1:86:4C:6A:E2:58:E3:5F:42:13:D2"]
+        "sha256_cert_fingerprints": [
+          "D2:75:DF:DB:2A:6E:82:A0:CC:A2:EF:C5:EC:5F:B5:21:C8:8D:A4:EA:0D:26:95:AA:FB:24:E5:63:67:54:99:A4",
+          "E4:19:EB:58:B5:EE:E8:F3:4A:98:3E:9F:24:2A:D9:23:A2:61:FF:E4:11:F1:86:4C:6A:E2:58:E3:5F:42:13:D2"
+        ]
       }
     }]
