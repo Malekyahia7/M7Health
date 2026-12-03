@@ -1,13 +1,18 @@
 ﻿import os
 import io
+import re
 import csv
 import hmac
 import json
+import math
+import time
 import pickle
 import hashlib
+import logging
 import secrets
 import sqlite3
 import warnings
+from functools import wraps
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 import pandas as pd
@@ -45,11 +50,118 @@ def _load_secret_key():
 
 app = Flask(__name__)
 app.secret_key = _load_secret_key()
+app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=45)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = bool(
     os.environ.get("PYTHONANYWHERE_DOMAIN") or os.environ.get("FORCE_HTTPS") == "1"
 )
+
+AUDIT_LOG_PATH = os.path.join(BASE_DIR, "security_audit.log")
+_audit_logger = logging.getLogger("m7_security_audit")
+if not _audit_logger.handlers:
+    _audit_logger.setLevel(logging.INFO)
+    _fh = logging.FileHandler(AUDIT_LOG_PATH, encoding="utf-8")
+    _fh.setFormatter(logging.Formatter("%(asctime)s | %(message)s", "%Y-%m-%d %H:%M:%S"))
+    _audit_logger.addHandler(_fh)
+
+
+def _client_ip() -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()[:45]
+    return (request.remote_addr or "unknown")[:45]
+
+
+def _audit_event(event: str, detail: str = ""):
+    try:
+        _audit_logger.info(
+            "event=%s ip=%s method=%s path=%s detail=%s",
+            event,
+            _client_ip(),
+            request.method,
+            request.path,
+            detail[:160],
+        )
+    except Exception:
+        pass
+
+
+def _rotate_session(updates: dict):
+    session.clear()
+    session.permanent = True
+    session["_csrf_token"] = secrets.token_urlsafe(32)
+    for k, v in updates.items():
+        session[k] = v
+
+
+def _check_rate_limit(scope: str, limit: int, window_seconds: int):
+    now = time.time()
+    bucket = f"{scope}:{_client_ip()}"
+    conn = get_db()
+    row = conn.execute("SELECT attempts, reset_at FROM rate_limits WHERE bucket = ?", (bucket,)).fetchone()
+    if row is None or now > row["reset_at"]:
+        conn.execute(
+            "INSERT OR REPLACE INTO rate_limits (bucket, attempts, reset_at) VALUES (?, 1, ?)",
+            (bucket, now + window_seconds),
+        )
+        conn.commit()
+        conn.close()
+        return True, 0
+    if row["attempts"] >= limit:
+        retry_after = max(1, int(row["reset_at"] - now))
+        conn.close()
+        _audit_event("RATE_LIMIT", f"scope={scope}")
+        return False, retry_after
+    conn.execute("UPDATE rate_limits SET attempts = attempts + 1 WHERE bucket = ?", (bucket,))
+    conn.commit()
+    conn.close()
+    return True, 0
+
+
+def _rate_limited_response(retry_after: int):
+    if request.path.startswith("/api/"):
+        resp = jsonify({"error": "Too many requests. Please try again later."})
+        resp.status_code = 429
+    else:
+        resp = make_response("Too many requests. Please wait a moment and try again.", 429)
+    resp.headers["Retry-After"] = str(retry_after)
+    return resp
+
+
+def login_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if "user_id" not in session:
+            _audit_event("UNAUTHORIZED_ACCESS", "role=patient")
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "Unauthorized"}), 401
+            return redirect(url_for("login"))
+        return f(*args, **kwargs)
+    return wrapper
+
+
+def doctor_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if not session.get("doctor_auth"):
+            _audit_event("UNAUTHORIZED_ACCESS", "role=doctor")
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "Unauthorized"}), 401
+            return redirect(url_for("doctor"))
+        return f(*args, **kwargs)
+    return wrapper
+
+
+def admin_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if "admin_id" not in session:
+            _audit_event("UNAUTHORIZED_ACCESS", "role=admin")
+            return redirect(url_for("admin"))
+        return f(*args, **kwargs)
+    return wrapper
 
 
 def get_csrf_token():
@@ -69,6 +181,7 @@ def csrf_protect():
         token = session.get("_csrf_token")
         submitted = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token") or ""
         if not token or not submitted or not hmac.compare_digest(str(token), str(submitted)):
+            _audit_event("CSRF_FAILED")
             if request.path.startswith("/api/"):
                 return jsonify({"error": "Invalid CSRF token"}), 403
             abort(403)
@@ -77,8 +190,25 @@ def csrf_protect():
 @app.after_request
 def add_security_headers(resp):
     resp.headers["X-Content-Type-Options"] = "nosniff"
-    resp.headers["X-Frame-Options"] = "SAMEORIGIN"
+    resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    resp.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    resp.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "img-src 'self' data:; "
+        "connect-src 'self' https://ipwho.is https://cdn.jsdelivr.net; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'"
+    )
+    if request.is_secure or os.environ.get("PYTHONANYWHERE_DOMAIN") or os.environ.get("FORCE_HTTPS") == "1":
+        resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    if request.path.startswith(("/doctor", "/admin", "/my-readings", "/api/")):
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+        resp.headers["Pragma"] = "no-cache"
     _record_page_visit(resp)
     return resp
 
@@ -192,6 +322,34 @@ def _record_page_visit(resp):
         pass
 
 
+@app.errorhandler(400)
+def handle_400(_err):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Bad request"}), 400
+    return "Bad request.", 400
+
+
+@app.errorhandler(403)
+def handle_403(_err):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Forbidden"}), 403
+    return "Access forbidden.", 403
+
+
+@app.errorhandler(404)
+def handle_404(_err):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Not found"}), 404
+    return "Page not found.", 404
+
+
+@app.errorhandler(429)
+def handle_429(_err):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Too many requests"}), 429
+    return "Too many requests. Please try again later.", 429
+
+
 @app.errorhandler(500)
 def handle_500(_err):
     if request.path.startswith("/api/"):
@@ -200,6 +358,8 @@ def handle_500(_err):
 
 
 def verify_and_upgrade_password(conn, table, row_id, stored_hash, password):
+    if table not in ("users", "admins"):
+        raise ValueError("Invalid auth table")
     if stored_hash.startswith(("scrypt:", "pbkdf2:")):
         return check_password_hash(stored_hash, password)
     if hmac.compare_digest(stored_hash, password):
@@ -311,6 +471,13 @@ def init_db():
             created_at TEXT NOT NULL
         )
     """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS rate_limits (
+            bucket TEXT PRIMARY KEY,
+            attempts INTEGER NOT NULL,
+            reset_at REAL NOT NULL
+        )
+    """)
     has_admin = conn.execute("SELECT COUNT(*) AS c FROM admins").fetchone()["c"]
     if has_admin == 0:
         default_user = os.environ.get("ADMIN_USER", "malek")
@@ -332,6 +499,16 @@ DEFAULT_FEATURES = {
     "Insulin": 80.0,
 }
 VISIBLE_FEATURES = [f for f in FEATURE_ORDER if f not in ("SkinThickness", "DiabetesPedigreeFunction")]
+_PHONE_RE = re.compile(r"^[0-9+\-\s()]{7,20}$")
+
+
+def _validate_ml_feature(feat: str, val: float) -> float:
+    if not math.isfinite(val):
+        raise ValueError(f"Invalid non-finite value for {feat}")
+    meta = FIELD_META[feat]
+    if val < meta["min"] or val > meta["max"]:
+        raise ValueError(f"{feat} out of bounds ({meta['min']}-{meta['max']})")
+    return val
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -341,6 +518,9 @@ def index():
     error = None
 
     if request.method == "POST":
+        ok_rl, retry_after = _check_rate_limit("ml_predict", 30, 60)
+        if not ok_rl:
+            return _rate_limited_response(retry_after)
         try:
             values = []
             for feat in FEATURE_ORDER:
@@ -348,11 +528,12 @@ def index():
                 if not raw and feat in DEFAULT_FEATURES:
                     val = DEFAULT_FEATURES[feat]
                 else:
-                    val = float(raw)
+                    val = _validate_ml_feature(feat, float(raw))
                 values.append(val)
                 form_values[feat] = val
         except (KeyError, ValueError):
-            error = "Please fill in all fields with valid numbers."
+            _audit_event("INVALID_INPUT", "route=/")
+            error = "Please fill in all fields with valid physiological numbers."
 
         if not error:
             arr = pd.DataFrame([values], columns=FEATURE_ORDER)
@@ -461,7 +642,10 @@ def login():
     success = "Account created successfully. Please log in." if request.args.get("registered") else None
 
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
+        ok_rl, retry_after = _check_rate_limit("patient_login", 10, 300)
+        if not ok_rl:
+            return _rate_limited_response(retry_after)
+        username = request.form.get("username", "").strip()[:60]
         password = request.form.get("password", "")
 
         conn = get_db()
@@ -470,9 +654,10 @@ def login():
         conn.close()
 
         if ok:
-            session["user_id"] = user["id"]
-            session["username"] = user["username"]
+            _rotate_session({"user_id": user["id"], "username": user["username"]})
+            _audit_event("LOGIN_SUCCESS", f"role=patient user={username}")
             return redirect(url_for("index"))
+        _audit_event("LOGIN_FAILED", f"role=patient user={username}")
         error = "Invalid username or password."
 
     return render_template("login.html", error=error, success=success)
@@ -483,14 +668,19 @@ def register():
     error = None
 
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
+        ok_rl, retry_after = _check_rate_limit("patient_register", 10, 600)
+        if not ok_rl:
+            return _rate_limited_response(retry_after)
+        username = request.form.get("username", "").strip()[:60]
         password = request.form.get("password", "")
         confirm = request.form.get("confirm_password", "")
 
         if not username or not password:
             error = "Username and password are required."
-        elif len(password) < 4:
-            error = "Password must be at least 4 characters."
+        elif len(username) < 3:
+            error = "Username must be at least 3 characters."
+        elif len(password) < 6:
+            error = "Password must be at least 6 characters."
         elif password != confirm:
             error = "Passwords do not match."
         else:
@@ -518,15 +708,15 @@ def logout():
 
 
 @app.route("/delete_assessment/<int:assessment_id>", methods=["POST"])
+@login_required
 def delete_assessment(assessment_id):
-    if "user_id" in session:
-        conn = get_db()
-        conn.execute(
-            "DELETE FROM assessments WHERE id = ? AND user_id = ?",
-            (assessment_id, session["user_id"]),
-        )
-        conn.commit()
-        conn.close()
+    conn = get_db()
+    conn.execute(
+        "DELETE FROM assessments WHERE id = ? AND user_id = ?",
+        (assessment_id, session["user_id"]),
+    )
+    conn.commit()
+    conn.close()
     return redirect(url_for("index", tab="history"))
 
 
@@ -638,19 +828,26 @@ def checkin():
     error = None
 
     if request.method == "POST":
+        ok_rl, retry_after = _check_rate_limit("checkin_submit", 30, 60)
+        if not ok_rl:
+            return _rate_limited_response(retry_after)
         try:
             name = request.form.get("name", "").strip()
             phone = request.form.get("phone", "").strip()
-            if not name or not phone:
-                raise ValueError("Missing name or phone")
+            if not name or len(name) > 80 or not _PHONE_RE.match(phone):
+                raise ValueError("Invalid name or phone")
 
             weight = request.form.get("weight", "").strip()
             height = request.form.get("height", "").strip()
             bmi_raw = request.form.get("BMI", "").strip()
 
             if weight and height and float(height) > 0:
-                h_m = float(height) / 100.0
-                bmi_val = round(float(weight) / (h_m * h_m), 1)
+                w_val = float(weight)
+                h_val = float(height)
+                if not (math.isfinite(w_val) and math.isfinite(h_val) and 10 <= w_val <= 350 and 50 <= h_val <= 250):
+                    raise ValueError("Invalid weight/height")
+                h_m = h_val / 100.0
+                bmi_val = round(w_val / (h_m * h_m), 1)
             elif bmi_raw:
                 bmi_val = float(bmi_raw)
             else:
@@ -661,17 +858,18 @@ def checkin():
             dpf_raw = request.form.get("DiabetesPedigreeFunction", "").strip()
 
             inputs = {
-                "Pregnancies": float(request.form["Pregnancies"]),
-                "Glucose": float(request.form["Glucose"]),
-                "BloodPressure": float(request.form["BloodPressure"]),
-                "SkinThickness": float(skin_raw) if skin_raw else DEFAULT_FEATURES["SkinThickness"],
-                "Insulin": float(ins_raw) if ins_raw else DEFAULT_FEATURES["Insulin"],
-                "BMI": bmi_val,
-                "DiabetesPedigreeFunction": float(dpf_raw) if dpf_raw else DEFAULT_FEATURES["DiabetesPedigreeFunction"],
-                "Age": float(request.form["Age"]),
+                "Pregnancies": _validate_ml_feature("Pregnancies", float(request.form["Pregnancies"])),
+                "Glucose": _validate_ml_feature("Glucose", float(request.form["Glucose"])),
+                "BloodPressure": _validate_ml_feature("BloodPressure", float(request.form["BloodPressure"])),
+                "SkinThickness": _validate_ml_feature("SkinThickness", float(skin_raw)) if skin_raw else DEFAULT_FEATURES["SkinThickness"],
+                "Insulin": _validate_ml_feature("Insulin", float(ins_raw)) if ins_raw else DEFAULT_FEATURES["Insulin"],
+                "BMI": _validate_ml_feature("BMI", bmi_val),
+                "DiabetesPedigreeFunction": _validate_ml_feature("DiabetesPedigreeFunction", float(dpf_raw)) if dpf_raw else DEFAULT_FEATURES["DiabetesPedigreeFunction"],
+                "Age": _validate_ml_feature("Age", float(request.form["Age"])),
             }
         except (KeyError, ValueError):
-            error = "يرجى إدخال جميع البيانات الطبية والأرقام بشكل صحيح."
+            _audit_event("INVALID_INPUT", "route=/checkin")
+            error = "يرجى إدخال جميع البيانات الطبية ورقم الهاتف بشكل صحيح."
             return render_template("checkin.html", confirmation=None, error=error)
 
         df = pd.DataFrame([[inputs[f] for f in FEATURE_ORDER]], columns=FEATURE_ORDER)
@@ -726,10 +924,15 @@ def checkin():
 def doctor():
     error = None
     if request.method == "POST":
+        ok_rl, retry_after = _check_rate_limit("doctor_login", 8, 300)
+        if not ok_rl:
+            return _rate_limited_response(retry_after)
         pin = request.form.get("pin", "").strip()
-        if pin == DOCTOR_PIN:
-            session["doctor_auth"] = True
+        if hmac.compare_digest(pin, DOCTOR_PIN):
+            _rotate_session({"doctor_auth": True})
+            _audit_event("LOGIN_SUCCESS", "role=doctor")
             return redirect(url_for("doctor"))
+        _audit_event("LOGIN_FAILED", "role=doctor")
         error = "رمز الدخول غير صحيح. حاول مرة أخرى."
 
     return render_template("doctor.html", authenticated=session.get("doctor_auth", False), error=error)
@@ -737,14 +940,13 @@ def doctor():
 
 @app.route("/doctor/logout")
 def doctor_logout():
-    session.pop("doctor_auth", None)
+    session.clear()
     return redirect(url_for("doctor"))
 
 
 @app.route("/api/queue", methods=["GET"])
+@doctor_required
 def api_queue():
-    if not session.get("doctor_auth"):
-        return jsonify({"error": "Unauthorized"}), 401
 
     today_prefix = datetime.now().strftime("%Y-%m-%d")
     conn = get_clinic_db()
@@ -821,9 +1023,11 @@ def api_queue():
 
 
 @app.route("/api/doctor/patient/<int:patient_code>", methods=["GET"])
+@doctor_required
 def api_doctor_patient(patient_code):
-    if not session.get("doctor_auth"):
-        return jsonify({"error": "Unauthorized"}), 401
+    ok_rl, retry_after = _check_rate_limit("doctor_lookup", 60, 60)
+    if not ok_rl:
+        return _rate_limited_response(retry_after)
 
     conn = get_clinic_db()
     rows = conn.execute(
@@ -919,9 +1123,8 @@ def api_doctor_patient(patient_code):
 
 
 @app.route("/my-readings", methods=["GET"])
+@login_required
 def my_readings():
-    if "user_id" not in session:
-        return redirect(url_for("login"))
 
     conn = get_clinic_db()
     rows = conn.execute(
@@ -948,14 +1151,12 @@ def my_readings():
 
 
 @app.route("/api/home-log", methods=["POST"])
+@login_required
 def api_home_log():
-    if "user_id" not in session:
-        return jsonify({"error": "Unauthorized"}), 401
-
     data = request.get_json(silent=True) or request.form
     try:
         glucose_value = float(data.get("glucose_value", ""))
-        if glucose_value < 20 or glucose_value > 600:
+        if not math.isfinite(glucose_value) or glucose_value < 20 or glucose_value > 600:
             raise ValueError("Out of range")
     except (TypeError, ValueError):
         return jsonify({"error": "يرجى إدخال قراءة سكر صحيحة (20 - 600 mg/dL)"}), 400
@@ -1008,10 +1209,8 @@ def api_home_log():
 
 
 @app.route("/api/patient/<int:patient_id>/status", methods=["POST"])
+@doctor_required
 def update_patient_status(patient_id):
-    if not session.get("doctor_auth"):
-        return jsonify({"error": "Unauthorized"}), 401
-
     data = request.get_json(silent=True) or {}
     new_status = data.get("status")
     if new_status not in ("Waiting", "In-Consultation", "Done"):
@@ -1025,13 +1224,11 @@ def update_patient_status(patient_id):
 
 
 @app.route("/api/doctor/patient/<int:patient_id>/phone", methods=["POST"])
+@doctor_required
 def update_patient_phone(patient_id):
-    if not session.get("doctor_auth"):
-        return jsonify({"error": "Unauthorized"}), 401
-
     data = request.get_json(silent=True) or {}
     phone = str(data.get("phone", "")).strip()
-    if not phone:
+    if not _PHONE_RE.match(phone):
         return jsonify({"error": "Invalid phone"}), 400
 
     conn = get_clinic_db()
@@ -1054,17 +1251,24 @@ def update_patient_phone(patient_id):
 def admin():
     error = None
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
+        ok_rl, retry_after = _check_rate_limit("admin_login", 8, 300)
+        if not ok_rl:
+            return _rate_limited_response(retry_after)
+        username = request.form.get("username", "").strip()[:60]
         password = request.form.get("password", "")
         conn = get_db()
         adm = conn.execute("SELECT * FROM admins WHERE username = ?", (username,)).fetchone()
         ok = bool(adm and verify_and_upgrade_password(conn, "admins", adm["id"], adm["password_hash"], password))
         conn.close()
         if ok:
-            session["admin_id"] = adm["id"]
-            session["admin_user"] = adm["username"]
-            session["admin_role"] = adm["role"]
+            _rotate_session({
+                "admin_id": adm["id"],
+                "admin_user": adm["username"],
+                "admin_role": adm["role"],
+            })
+            _audit_event("LOGIN_SUCCESS", f"role=admin user={username}")
             return redirect(url_for("admin"))
+        _audit_event("LOGIN_FAILED", f"role=admin user={username}")
         error = "بيانات الدخول غير صحيحة."
 
     if "admin_id" not in session:
@@ -1215,9 +1419,8 @@ def admin():
 
 
 @app.route("/admin/clear_visits", methods=["POST"])
+@admin_required
 def admin_clear_visits():
-    if "admin_id" not in session:
-        return redirect(url_for("admin"))
     conn = get_db()
     conn.execute("DELETE FROM page_visits")
     conn.commit()
@@ -1226,9 +1429,8 @@ def admin_clear_visits():
 
 
 @app.route("/admin/ignore_ip", methods=["POST"])
+@admin_required
 def admin_ignore_ip():
-    if "admin_id" not in session:
-        return redirect(url_for("admin"))
     ip = request.form.get("ip_address", "").strip()[:45]
     if ip:
         conn = get_db()
@@ -1244,9 +1446,7 @@ def admin_ignore_ip():
 
 @app.route("/admin/logout")
 def admin_logout():
-    session.pop("admin_id", None)
-    session.pop("admin_user", None)
-    session.pop("admin_role", None)
+    session.clear()
     return redirect(url_for("admin"))
 
 
@@ -1290,9 +1490,8 @@ def admin_delete_admin(admin_id):
 
 
 @app.route("/admin/delete_user/<int:user_id>", methods=["POST"])
+@admin_required
 def admin_delete_user(user_id):
-    if "admin_id" not in session:
-        return redirect(url_for("admin"))
     conn = get_db()
     conn.execute("DELETE FROM assessments WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
@@ -1302,9 +1501,8 @@ def admin_delete_user(user_id):
 
 
 @app.route("/admin/delete_patient/<int:patient_id>", methods=["POST"])
+@admin_required
 def admin_delete_patient(patient_id):
-    if "admin_id" not in session:
-        return redirect(url_for("admin"))
     conn = get_clinic_db()
     conn.execute("DELETE FROM patients WHERE id = ?", (patient_id,))
     conn.commit()
@@ -1313,9 +1511,8 @@ def admin_delete_patient(patient_id):
 
 
 @app.route("/admin/export/<target>")
+@admin_required
 def admin_export(target):
-    if "admin_id" not in session:
-        return redirect(url_for("admin"))
 
     buf = io.StringIO()
     writer = csv.writer(buf)

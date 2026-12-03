@@ -887,14 +887,15 @@ function renderBodyRiskMap() {
     el.onmouseleave = function() { tip.style.display = 'none'; };
   });
 
+  var esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
   var top = items[0];
   var priEl = document.getElementById('brm-primary');
   if (priEl && top) {
     var prefix = lang === 'ar' ? 'أكتر عامل مأثر: ' : 'Primary Driver: ';
     var suffix = lang === 'ar' ? '% تأثير' : '% impact';
     priEl.innerHTML =
-      '<span class="brm-badge">' + prefix + '<strong>' + top.label + '</strong> (' + top.pct + suffix + ')</span>' +
-      '<p class="brm-reason">' + top.reason + '</p>';
+      '<span class="brm-badge">' + esc(prefix) + '<strong>' + esc(top.label) + '</strong> (' + esc(top.pct) + esc(suffix) + ')</span>' +
+      '<p class="brm-reason">' + esc(top.reason) + '</p>';
   }
 
   var barsEl = document.getElementById('brm-bars');
@@ -904,9 +905,9 @@ function renderBodyRiskMap() {
       var barCls = idx === 0 ? 'brm-fill-high' : (idx === 1 ? 'brm-fill-mod' : 'brm-fill-ok');
       var w = Math.round((it.pct / topPct) * 100);
       return '<div class="imp-row brm-row">' +
-        '<span class="imp-label">' + it.label + '</span>' +
+        '<span class="imp-label">' + esc(it.label) + '</span>' +
         '<div class="imp-track"><div class="imp-fill ' + barCls + '" style="width:' + w + '%"></div></div>' +
-        '<span class="imp-val">' + it.pct + '%</span>' +
+        '<span class="imp-val">' + esc(it.pct) + '%</span>' +
       '</div>';
     }).join('');
   }

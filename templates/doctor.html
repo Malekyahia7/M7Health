@@ -420,20 +420,20 @@ function showPatientDetail(p, visitsList) {
   document.getElementById('d-score').textContent = p.risk_score + '%';
 
   document.getElementById('d-vitals').innerHTML =
-    '<div><span>السكر:</span><strong>' + p.glucose + ' mg/dL</strong></div>' +
-    '<div><span>الضغط:</span><strong>' + p.blood_pressure + ' mmHg</strong></div>' +
-    '<div><span>BMI:</span><strong>' + p.bmi + '</strong></div>' +
-    '<div><span>الإنسولين:</span><strong>' + p.insulin + '</strong></div>';
+    '<div><span>السكر:</span><strong>' + escHtml(p.glucose) + ' mg/dL</strong></div>' +
+    '<div><span>الضغط:</span><strong>' + escHtml(p.blood_pressure) + ' mmHg</strong></div>' +
+    '<div><span>BMI:</span><strong>' + escHtml(p.bmi) + '</strong></div>' +
+    '<div><span>الإنسولين:</span><strong>' + escHtml(p.insulin) + '</strong></div>';
 
   var cmpBlock = document.getElementById('d-compare-block');
   if (p.previous_visit) {
     var pv = p.previous_visit;
     document.getElementById('d-prev-date').textContent = pv.created_at;
     document.getElementById('d-compare-body').innerHTML =
-      '<tr><td>سكر الدم</td><td>' + pv.glucose + '</td><td>' + p.glucose + '</td><td>' + diffCell(pv.glucose, p.glucose, '') + '</td></tr>' +
-      '<tr><td>BMI</td><td>' + pv.bmi + '</td><td>' + p.bmi + '</td><td>' + diffCell(pv.bmi, p.bmi, '') + '</td></tr>' +
-      '<tr><td>ضغط الدم</td><td>' + pv.blood_pressure + '</td><td>' + p.blood_pressure + '</td><td>' + diffCell(pv.blood_pressure, p.blood_pressure, '') + '</td></tr>' +
-      '<tr><td>نسبة الخطورة</td><td>' + pv.risk_score + '%</td><td>' + p.risk_score + '%</td><td>' + diffCell(pv.risk_score, p.risk_score, '%') + '</td></tr>';
+      '<tr><td>سكر الدم</td><td>' + escHtml(pv.glucose) + '</td><td>' + escHtml(p.glucose) + '</td><td>' + diffCell(pv.glucose, p.glucose, '') + '</td></tr>' +
+      '<tr><td>BMI</td><td>' + escHtml(pv.bmi) + '</td><td>' + escHtml(p.bmi) + '</td><td>' + diffCell(pv.bmi, p.bmi, '') + '</td></tr>' +
+      '<tr><td>ضغط الدم</td><td>' + escHtml(pv.blood_pressure) + '</td><td>' + escHtml(p.blood_pressure) + '</td><td>' + diffCell(pv.blood_pressure, p.blood_pressure, '') + '</td></tr>' +
+      '<tr><td>نسبة الخطورة</td><td>' + escHtml(pv.risk_score) + '%</td><td>' + escHtml(p.risk_score) + '%</td><td>' + diffCell(pv.risk_score, p.risk_score, '%') + '</td></tr>';
     cmpBlock.style.display = 'block';
   } else {
     cmpBlock.style.display = 'none';
@@ -450,7 +450,7 @@ function showPatientDetail(p, visitsList) {
     : ['متابعة دورية كل 6 أشهر', 'نظام غذائي متوازن'];
 
   document.getElementById('d-labs').innerHTML = labs.map(function(l) {
-    return '<span class="lab-chip">' + l + '</span>';
+    return '<span class="lab-chip">' + escHtml(l) + '</span>';
   }).join('');
 
   var histBlock = document.getElementById('d-history-block');
@@ -480,10 +480,10 @@ function showPatientDetail(p, visitsList) {
   if (p.home_readings && p.home_summary) {
     var hs = p.home_summary;
     document.getElementById('d-home-summary').innerHTML =
-      '<div><span>متوسط الصائم</span><strong>' + (hs.avg_fasting !== null ? hs.avg_fasting : '-') + '</strong></div>' +
-      '<div><span>متوسط الفاطر</span><strong>' + (hs.avg_post_meal !== null ? hs.avg_post_meal : '-') + '</strong></div>' +
-      '<div><span>أعلى قراءة</span><strong>' + (hs.max_val !== null ? hs.max_val : '-') + '</strong></div>' +
-      '<div><span>أقل قراءة</span><strong>' + (hs.min_val !== null ? hs.min_val : '-') + '</strong></div>';
+      '<div><span>متوسط الصائم</span><strong>' + (hs.avg_fasting !== null ? escHtml(hs.avg_fasting) : '-') + '</strong></div>' +
+      '<div><span>متوسط الفاطر</span><strong>' + (hs.avg_post_meal !== null ? escHtml(hs.avg_post_meal) : '-') + '</strong></div>' +
+      '<div><span>أعلى قراءة</span><strong>' + (hs.max_val !== null ? escHtml(hs.max_val) : '-') + '</strong></div>' +
+      '<div><span>أقل قراءة</span><strong>' + (hs.min_val !== null ? escHtml(hs.min_val) : '-') + '</strong></div>';
 
     if (p.home_readings.length) {
       document.getElementById('d-home-table-wrap').innerHTML =
