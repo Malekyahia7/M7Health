@@ -22,6 +22,7 @@ from flask import (
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
+from itsdangerous import URLSafeSerializer
 
 warnings.filterwarnings("ignore")
 
@@ -260,10 +261,29 @@ def _parse_visitor_meta(ua: str):
     return os_name, browser
 
 
+def _owner_ignore_serializer():
+    return URLSafeSerializer(app.secret_key, salt="m7-owner-ignore")
+
+
+def _make_owner_ignore_cookie() -> str:
+    return _owner_ignore_serializer().dumps({"ignore": True})
+
+
+def _has_valid_owner_ignore_cookie() -> bool:
+    raw = request.cookies.get("m7_owner_ignore", "")
+    if not raw:
+        return False
+    try:
+        data = _owner_ignore_serializer().loads(raw)
+        return isinstance(data, dict) and data.get("ignore") is True
+    except Exception:
+        return False
+
+
 def _record_page_visit(resp):
     if request.method != "GET" or resp.status_code >= 400:
         return
-    if session.get("admin_id") or request.cookies.get("m7_owner_ignore") == "1":
+    if session.get("admin_id") or _has_valid_owner_ignore_cookie():
         return
     path = request.path or "/"
     if (
@@ -1394,7 +1414,7 @@ def admin():
         "max_daily": max_daily,
     }
 
-    resp = make_response(render_template(
+    return render_template(
         "admin.html",
         authenticated=True,
         stats=stats,
@@ -1408,11 +1428,38 @@ def admin():
         device_stats=device_stats,
         grouped_visitors=grouped_visitors,
         recent_visits=recent_visits,
+        device_ignored=_has_valid_owner_ignore_cookie(),
         active_tab=request.args.get("tab", "visits"),
         msg=request.args.get("msg"),
         err=request.args.get("err"),
-    ))
-    resp.set_cookie("m7_owner_ignore", "1", max_age=31536000, httponly=True, samesite="Lax")
+    )
+
+
+@app.route("/admin/toggle_ignore_device", methods=["POST"])
+@admin_required
+def admin_toggle_ignore_device():
+    currently_ignored = _has_valid_owner_ignore_cookie()
+    if currently_ignored:
+        resp = make_response(redirect(url_for("admin", tab="visits", msg="تم إلغاء استثناء هذا الجهاز.")))
+        resp.delete_cookie("m7_owner_ignore", samesite="Lax")
+        return resp
+
+    ip = _client_ip()
+    if ip and ip != "unknown":
+        conn = get_db()
+        conn.execute("DELETE FROM page_visits WHERE ip_address = ?", (ip,))
+        conn.commit()
+        conn.close()
+
+    resp = make_response(redirect(url_for("admin", tab="visits", msg="تم استثناء هذا الجهاز وحذف زياراته السابقة.")))
+    resp.set_cookie(
+        "m7_owner_ignore",
+        _make_owner_ignore_cookie(),
+        max_age=31536000,
+        httponly=True,
+        samesite="Lax",
+        secure=request.is_secure,
+    )
     return resp
 
 

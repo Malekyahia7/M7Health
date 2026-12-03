@@ -115,15 +115,27 @@
     </style>
 
     <div class="card" style="margin-bottom:18px;">
-      <div class="panel-head">
+      <div class="panel-head" style="flex-wrap:wrap; gap:10px;">
         <div>
           <h2>ملخص الزيارات (آخر 7 أيام)</h2>
-          <p class="sub" style="margin:4px 0 0; font-size:0.82rem; color:#0F766E;">✓ زيارات هذا الجهاز مستثناة تلقائياً من الإحصائيات (بصفتك المالك/المشرف)</p>
+          {% if device_ignored %}
+          <p class="sub" style="margin:4px 0 0; font-size:0.82rem; color:#0F766E;">✓ هذا الجهاز مستثنى حالياً من الزيارات (حتى بعد الخروج من الأدمن)</p>
+          {% else %}
+          <p class="sub" style="margin:4px 0 0; font-size:0.82rem;">أثناء فتح الأدمن يتم تجاهل زياراتك تلقائياً — فعّل الاستثناء الدائم لهذا الجهاز بالزر المقابل.</p>
+          {% endif %}
         </div>
-        <form action="{{ url_for('admin_clear_visits') }}" method="POST" onsubmit="return confirm('هل تريد مسح سجل الزيارات بالكامل والبدء من الصفر؟');">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn-del-sm">تصفير السجل</button>
-        </form>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <form action="{{ url_for('admin_toggle_ignore_device') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="atab {% if device_ignored %}active{% endif %}">
+              {{ '✓ إلغاء استثناء هذا الجهاز' if device_ignored else 'استثناء هذا الجهاز من الزيارات' }}
+            </button>
+          </form>
+          <form action="{{ url_for('admin_clear_visits') }}" method="POST" onsubmit="return confirm('هل تريد مسح سجل الزيارات بالكامل والبدء من الصفر؟');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-del-sm">تصفير السجل</button>
+          </form>
+        </div>
       </div>
       <div class="visit-kpis">
         <div class="visit-kpi">

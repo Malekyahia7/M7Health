@@ -201,6 +201,53 @@ class M7SecurityAuditTests(unittest.TestCase):
         self.assertNotIn("https://cdn.jsdelivr.net;", csp)
         self.assertIn("max-age=31536000", r.headers.get("Strict-Transport-Security", ""))
 
+    def test_10_signed_owner_ignore_cookie(self):
+        ua_headers = {
+            **self.headers,
+            "User-Agent": "Mozilla/5.0 (Linux; Android 14) Chrome/125.0 Mobile",
+        }
+        try:
+            # 1) Forged cookie must NOT bypass visit logging
+            self.client.set_cookie("m7_owner_ignore", "1")
+            self.client.get("/", headers=ua_headers)
+            conn = m7.get_db()
+            cnt_after_forged = conn.execute(
+                "SELECT COUNT(*) FROM page_visits WHERE ip_address = ?", (self.test_ip,)
+            ).fetchone()[0]
+            conn.close()
+            self.assertEqual(cnt_after_forged, 1)
+
+            # 2) Admin activates device exclusion -> deletes past visits & sets signed cookie
+            csrf = self._get_csrf()
+            with self.client.session_transaction() as sess:
+                sess["admin_id"] = 1
+                sess["admin_user"] = "malek"
+                sess["admin_role"] = "super"
+
+            r_on = self.client.post("/admin/toggle_ignore_device", data={"csrf_token": csrf}, headers=ua_headers)
+            self.assertEqual(r_on.status_code, 302)
+            conn = m7.get_db()
+            cnt_after_toggle = conn.execute(
+                "SELECT COUNT(*) FROM page_visits WHERE ip_address = ?", (self.test_ip,)
+            ).fetchone()[0]
+            conn.close()
+            self.assertEqual(cnt_after_toggle, 0)
+
+            # 3) Logout admin, keep signed cookie -> visit must NOT be logged
+            self.client.get("/admin/logout", headers=ua_headers)
+            self.client.get("/", headers=ua_headers)
+            conn = m7.get_db()
+            cnt_after_ignored = conn.execute(
+                "SELECT COUNT(*) FROM page_visits WHERE ip_address = ?", (self.test_ip,)
+            ).fetchone()[0]
+            conn.close()
+            self.assertEqual(cnt_after_ignored, 0)
+        finally:
+            conn = m7.get_db()
+            conn.execute("DELETE FROM page_visits WHERE ip_address = ?", (self.test_ip,))
+            conn.commit()
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
