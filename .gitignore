@@ -2,9 +2,10 @@ __pycache__/
 *.pyc
 *.pyo
 .ipynb_checkpoints/
-diabetes_app.db
-clinic.db
+*.db
+*.sqlite*
 .secret_key
+security_audit.log
 _backup_before_pwa/
 .env
 .DS_Store

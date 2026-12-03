@@ -129,6 +129,78 @@ class M7SecurityAuditTests(unittest.TestCase):
         self.assertIn("RATE_LIMIT", log_text)
         self.assertNotIn("0000_wrong_pin", log_text)
 
+    def test_07_xff_spoofing_resistance(self):
+        csrf = self._get_csrf()
+        # Simulate attacker rotating leftmost X-Forwarded-For while real proxy appends 198.51.100.77
+        statuses = []
+        for i in range(9):
+            spoofed_chain = f"203.0.113.{i + 1}, {self.test_ip}"
+            resp = self.client.post(
+                "/doctor",
+                data={"csrf_token": csrf, "pin": "wrong"},
+                headers={"X-Forwarded-For": spoofed_chain},
+            )
+            statuses.append(resp.status_code)
+        self.assertEqual(statuses[-1], 429)
+
+    def test_08_my_readings_idor_isolation(self):
+        c_clinic = m7.get_clinic_db()
+        cur = c_clinic.execute(
+            "INSERT INTO home_readings (user_id, patient_code, glucose_value, reading_type, notes, recorded_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (888881, 999001, 145.0, "صائم", "SECRET_USER_A_NOTE", "2026-12-03 10:00"),
+        )
+        row_a_id = cur.lastrowid
+        c_clinic.commit()
+        c_clinic.close()
+
+        try:
+            csrf = self._get_csrf()
+            with self.client.session_transaction() as sess:
+                sess["user_id"] = 888882
+                sess["username"] = "audit_user_b"
+
+            r_page = self.client.get("/my-readings", headers=self.headers)
+            self.assertEqual(r_page.status_code, 200)
+            self.assertNotIn("SECRET_USER_A_NOTE", r_page.get_data(as_text=True))
+
+            r_api = self.client.post(
+                "/api/home-log",
+                json={"glucose_value": 105, "reading_type": "عشوائي", "notes": "USER_B_NOTE", "patient_code": "999001"},
+                headers={**self.headers, "X-CSRF-Token": csrf},
+            )
+            self.assertEqual(r_api.status_code, 200)
+            body = r_api.get_data(as_text=True)
+            self.assertIn("USER_B_NOTE", body)
+            self.assertNotIn("SECRET_USER_A_NOTE", body)
+        finally:
+            c_clinic = m7.get_clinic_db()
+            c_clinic.execute("DELETE FROM home_readings WHERE id = ? OR user_id = 888882", (row_a_id,))
+            c_clinic.commit()
+            c_clinic.close()
+
+    def test_09_ajax_csrf_tight_csp_and_proxy_https(self):
+        with self.client.session_transaction() as sess:
+            sess["doctor_auth"] = True
+            sess["user_id"] = 888882
+            sess["_csrf_token"] = "valid_csrf_tok"
+
+        # Missing or wrong CSRF token on AJAX endpoints must return 403
+        for ep, payload in (
+            ("/api/home-log", {"glucose_value": 110}),
+            ("/api/patient/1/status", {"status": "Done"}),
+            ("/api/doctor/patient/1/phone", {"phone": "01000000000"}),
+        ):
+            self.assertEqual(
+                self.client.post(ep, json=payload, headers={**self.headers, "X-CSRF-Token": "wrong"}).status_code,
+                403,
+            )
+
+        r = self.client.get("/", headers={**self.headers, "X-Forwarded-Proto": "https"})
+        csp = r.headers.get("Content-Security-Policy", "")
+        self.assertIn("https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js", csp)
+        self.assertNotIn("https://cdn.jsdelivr.net;", csp)
+        self.assertIn("max-age=31536000", r.headers.get("Strict-Transport-Security", ""))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

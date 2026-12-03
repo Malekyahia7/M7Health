@@ -21,6 +21,7 @@ from flask import (
     session, jsonify, Response, send_from_directory, abort, make_response
 )
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 warnings.filterwarnings("ignore")
 
@@ -29,7 +30,7 @@ MODEL_PATH = os.path.join(BASE_DIR, "diabetes_model.pkl")
 INFO_PATH = os.path.join(BASE_DIR, "model_info.json")
 DB_PATH = os.path.join(BASE_DIR, "diabetes_app.db")
 CLINIC_DB_PATH = os.path.join(BASE_DIR, "clinic.db")
-DOCTOR_PIN = os.environ.get("DOCTOR_PIN", "1234")
+DOCTOR_PIN = os.environ.get("DOCTOR_PIN", "").strip() or secrets.token_urlsafe(12)
 
 
 def _load_secret_key():
@@ -49,6 +50,7 @@ def _load_secret_key():
 
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.secret_key = _load_secret_key()
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=45)
@@ -68,9 +70,6 @@ if not _audit_logger.handlers:
 
 
 def _client_ip() -> str:
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:45]
     return (request.remote_addr or "unknown")[:45]
 
 
@@ -195,11 +194,11 @@ def add_security_headers(resp):
     resp.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
     resp.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; "
         "img-src 'self' data:; "
-        "connect-src 'self' https://ipwho.is https://cdn.jsdelivr.net; "
+        "connect-src 'self' https://ipwho.is https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js; "
         "frame-ancestors 'none'; "
         "base-uri 'self'; "
         "form-action 'self'"
@@ -277,8 +276,7 @@ def _record_page_visit(resp):
     if device == "Bot":
         return
     try:
-        forwarded = request.headers.get("X-Forwarded-For", "")
-        client_ip = forwarded.split(",")[0].strip() if forwarded else (request.remote_addr or "")
+        client_ip = _client_ip()
         os_name, browser = _parse_visitor_meta(ua)
         if os_name == "أخرى" or browser == "أخرى":
             return
@@ -480,8 +478,8 @@ def init_db():
     """)
     has_admin = conn.execute("SELECT COUNT(*) AS c FROM admins").fetchone()["c"]
     if has_admin == 0:
-        default_user = os.environ.get("ADMIN_USER", "malek")
-        default_pass = os.environ.get("ADMIN_PASS", "7777")
+        default_user = os.environ.get("ADMIN_USER", "").strip() or "admin"
+        default_pass = os.environ.get("ADMIN_PASS", "").strip() or secrets.token_urlsafe(12)
         conn.execute(
             "INSERT INTO admins (username, password_hash, role, created_at) VALUES (?, ?, 'super', ?)",
             (default_user, generate_password_hash(default_pass), datetime.now().strftime("%Y-%m-%d %H:%M")),
