@@ -21,16 +21,15 @@
 </head>
 <body>
 
-<div id="splash-screen" class="splash-screen splash" dir="rtl">
+<div id="splash-screen" class="splash-screen" dir="rtl">
   <div class="splash-content">
     <div class="splash-ecg-wrap" dir="ltr">
       <svg class="splash-ecg-svg" viewBox="0 0 280 70" fill="none">
-        <path class="splash-ecg-trace" pathLength="1" d="M6 38H74L88 38L98 22L110 56L124 10L138 52L148 38L164 38L172 30L180 38H274" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="splash-ecg-trace" d="M6 38H74L88 38L98 22L110 56L124 10L138 52L148 38L164 38L172 30L180 38H274" stroke="#10B981" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </div>
     <div class="splash-brand">M7Health</div>
     <div class="splash-slogan">صحتك أولويتنا</div>
-    <div class="splash-divider"></div>
     <div class="splash-note">ملحوظة: هذا نموذج تجريبي للأغراض التعليمية والبحثية فقط، ولا يُغني عن الاستشارة الطبية المتخصصة.</div>
   </div>
 </div>
@@ -40,10 +39,13 @@
   var s = document.getElementById('splash-screen');
   if(!s) return;
   try {
-    if(sessionStorage.getItem('m7_splash_seen')) { s.classList.add('is-gone'); return; }
+    if(sessionStorage.getItem('m7_splash_seen')) { s.style.display = 'none'; return; }
     sessionStorage.setItem('m7_splash_seen', '1');
   } catch(e){}
-  setTimeout(function(){ s.classList.add('is-gone'); }, 3500);
+  setTimeout(function(){
+    s.classList.add('splash-hide');
+    setTimeout(function(){ s.style.display = 'none'; }, 500);
+  }, 2850);
 })();
 </script>
 
