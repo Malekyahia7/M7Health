@@ -16,20 +16,21 @@
 <title>Diabetes Risk Predictor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=4">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=5">
 <link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}">
 </head>
 <body>
 
-<div id="splash-screen" class="splash" dir="rtl">
-  <div class="splash-stage">
-    <svg class="splash-ecg" viewBox="0 0 320 72" fill="none" dir="ltr" aria-hidden="true">
-      <path class="splash-ecg-path" pathLength="1" d="M8 40H84L100 40L112 22L126 58L142 10L158 54L170 40H188L198 30L208 40H312"/>
-    </svg>
-    <div class="splash-wordmark" dir="ltr">M7Health</div>
-    <div class="splash-tagline">صحتك أولويتنا</div>
-    <div class="splash-rule" aria-hidden="true"></div>
-    <div class="splash-disclaimer">ملحوظة: هذا نموذج تجريبي للأغراض التعليمية والبحثية فقط، ولا يُغني عن الاستشارة الطبية المتخصصة.</div>
+<div id="splash-screen" class="splash-screen" dir="rtl">
+  <div class="splash-content">
+    <div class="splash-ecg-wrap" dir="ltr">
+      <svg class="splash-ecg-svg" viewBox="0 0 280 70" fill="none">
+        <path class="splash-ecg-trace" d="M6 38H74L88 38L98 22L110 56L124 10L138 52L148 38L164 38L172 30L180 38H274" stroke="#10B981" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="splash-brand">M7Health</div>
+    <div class="splash-slogan">صحتك أولويتنا</div>
+    <div class="splash-note">ملحوظة: هذا نموذج تجريبي للأغراض التعليمية والبحثية فقط، ولا يُغني عن الاستشارة الطبية المتخصصة.</div>
   </div>
 </div>
 <script>
@@ -37,19 +38,14 @@
   try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
   var s = document.getElementById('splash-screen');
   if(!s) return;
-  var quick = false;
   try {
-    if(sessionStorage.getItem('m7_splash_seen')) {
-      s.classList.add('splash--quick');
-      quick = true;
-    } else {
-      sessionStorage.setItem('m7_splash_seen', '1');
-    }
+    if(sessionStorage.getItem('m7_splash_seen')) { s.style.display = 'none'; return; }
+    sessionStorage.setItem('m7_splash_seen', '1');
   } catch(e){}
   setTimeout(function(){
-    s.classList.add('is-gone');
-    s.setAttribute('aria-hidden', 'true');
-  }, quick ? 1900 : 3600);
+    s.classList.add('splash-hide');
+    setTimeout(function(){ s.style.display = 'none'; }, 500);
+  }, 2850);
 })();
 </script>
 
