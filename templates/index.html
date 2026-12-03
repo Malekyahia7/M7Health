@@ -16,8 +16,8 @@
 <title>Diabetes Risk Predictor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=5">
-<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=6">
+<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=6">
 </head>
 <body>
 
@@ -200,7 +200,12 @@
           </div>
         </details>
 
-        <button type="submit" class="btn-analyze" data-i18n="btnAnalyze">Analyze Risk &rarr;</button>
+        <button type="submit" class="btn-analyze" id="btn-analyze-submit">
+          <span data-i18n="btnAnalyze">Analyze Risk &rarr;</span>
+          <svg class="btn-ecg-loader" viewBox="0 0 28 18" fill="none" aria-hidden="true">
+            <path d="M1 9H7L9.5 4L13 15L16.5 2L19.5 12L21.5 9H27" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
       </form>
 
     </div>
@@ -210,11 +215,18 @@
   <div class="col-right">
 
     <!-- Prediction Result Card -->
-    <div class="card card-result">
+    <div class="card card-result{% if result %} has-result{% endif %}" id="card-result">
       <div class="result-header">
         <h2 class="result-title" data-i18n="resTitle">Prediction Result</h2>
         {% if result %}
-        <span class="risk-tag" style="background:{{ result.risk_badge_bg }};color:{{ result.risk_badge_color }}" data-i18n="risk_{{ result.risk_key }}">{{ result.risk_level | upper }}</span>
+        <span class="risk-tag risk-tag--{{ result.risk_key }}">
+          {% if result.risk_key == 'low' %}
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z" clip-rule="evenodd"/></svg>
+          {% else %}
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l6.518 11.591c.75 1.334-.213 2.98-1.742 2.98H3.48c-1.53 0-2.492-1.646-1.743-2.98L8.257 3.1zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-7a1 1 0 00-1 1v3a1 1 0 102 0V7a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+          {% endif %}
+          <span data-i18n="risk_{{ result.risk_key }}">{{ result.risk_level | upper }}</span>
+        </span>
         {% endif %}
       </div>
 
@@ -470,26 +482,31 @@
           <span class="cm-badge">392 / 400 Correct</span>
         </div>
         <p class="card-sub" style="margin-top:4px;margin-bottom:16px;">20% hold-out test split (400 patient records)</p>
-        <div class="cm-grid">
+        <div class="cm-grid cm-grid-3x3">
+          <div class="cm-axis-corner">Actual \ Pred</div>
+          <div class="cm-col-head">Predicted No</div>
+          <div class="cm-col-head">Predicted Yes</div>
+          <div class="cm-row-head">Actual No</div>
           <div class="cm-cell cm-good">
             <span class="cm-num">251</span>
+            <span class="cm-pct">62.8%</span>
             <span class="cm-lbl">True Negatives</span>
-            <span class="cm-sub">Predicted No, Actual No</span>
           </div>
           <div class="cm-cell cm-warn">
             <span class="cm-num">2</span>
+            <span class="cm-pct">0.5%</span>
             <span class="cm-lbl">False Positives</span>
-            <span class="cm-sub">Predicted Yes, Actual No</span>
           </div>
+          <div class="cm-row-head">Actual Yes</div>
           <div class="cm-cell cm-warn">
             <span class="cm-num">6</span>
+            <span class="cm-pct">1.5%</span>
             <span class="cm-lbl">False Negatives</span>
-            <span class="cm-sub">Predicted No, Actual Yes</span>
           </div>
           <div class="cm-cell cm-good">
             <span class="cm-num">141</span>
+            <span class="cm-pct">35.3%</span>
             <span class="cm-lbl">True Positives</span>
-            <span class="cm-sub">Predicted Yes, Actual Yes</span>
           </div>
         </div>
       </div>
@@ -597,7 +614,8 @@
 </footer>
 
 <script>
-function setTheme(mode){
+function setTheme(mode, skipAnim){
+  if(!skipAnim) document.body.classList.add('theme-anim');
   var isDark = (mode === 'dark');
   document.body.classList.toggle('dark-mode', isDark);
   var bl = document.getElementById('btn-light');
@@ -746,9 +764,28 @@ function setLang(lang){
 }
 (function(){
   try {
-    if(localStorage.getItem('m7-theme') === 'dark') setTheme('dark');
+    if(localStorage.getItem('m7-theme') === 'dark') setTheme('dark', true);
     if(localStorage.getItem('m7-lang') === 'ar') setLang('ar');
   } catch(e){}
+  var assessForm = document.querySelector('form[action="/"]');
+  if(assessForm){
+    assessForm.addEventListener('submit', function(){
+      var btn = document.getElementById('btn-analyze-submit');
+      if(btn){
+        btn.classList.add('is-loading');
+        btn.setAttribute('aria-busy', 'true');
+      }
+    });
+  }
+  {% if result %}
+  if(window.innerWidth <= 640){
+    var rc = document.getElementById('card-result');
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(rc && rc.scrollIntoView){
+      setTimeout(function(){ rc.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }); }, 120);
+    }
+  }
+  {% endif %}
 })();
 function switchTab(name, el){
   document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });

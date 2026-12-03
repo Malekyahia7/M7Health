@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=6">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -510,6 +510,70 @@ function switchChartMode(mode) {
   renderTrendChart();
 }
 
+function _m7ChartPalette() {
+  var cs = getComputedStyle(document.body);
+  var isDark = document.body.classList.contains('dark-mode');
+  var pick = function(name, fallback) {
+    var v = (cs.getPropertyValue(name) || '').trim();
+    return v || fallback;
+  };
+  return {
+    isDark: isDark,
+    surface: pick('--surface', isDark ? '#121C2F' : '#FFFFFF'),
+    lineStrong: pick('--line-strong', isDark ? '#2C3B55' : '#C3CFDD'),
+    text: pick('--text', isDark ? '#E8EEF7' : '#0F1A2B'),
+    text2: pick('--text-2', isDark ? '#A9B6CA' : '#46566C'),
+    accent: pick('--accent', isDark ? '#14B8A6' : '#0A7A6F'),
+    accentHi: pick('--accent-hi', isDark ? '#2DD4BF' : '#0D8A7D'),
+    riskHigh: pick('--risk-high', isDark ? '#F87171' : '#DC2626'),
+    riskLow: pick('--risk-low', isDark ? '#34D399' : '#0E9F6E'),
+    grid: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)'
+  };
+}
+
+function _m7AreaGradient(ctx, chartArea, hexOrRgb) {
+  if (!chartArea) return 'rgba(13, 148, 136, 0.10)';
+  var g = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+  g.addColorStop(0, document.body.classList.contains('dark-mode') ? 'rgba(45, 212, 191, 0.24)' : 'rgba(10, 122, 111, 0.18)');
+  g.addColorStop(1, 'rgba(10, 122, 111, 0.0)');
+  return g;
+}
+
+var _normalGlucoseBandPlugin = {
+  id: 'm7NormalGlucoseBand',
+  beforeDatasetsDraw: function(chart) {
+    if (!chart || !chart.chartArea || !chart.scales || !chart.scales.y) return;
+    if (!chart.config || chart.config._m7Mode !== 'home') return;
+    var yScale = chart.scales.y;
+    var area = chart.chartArea;
+    var yTop = yScale.getPixelForValue(99);
+    var yBot = yScale.getPixelForValue(70);
+    if (!isFinite(yTop) || !isFinite(yBot)) return;
+    var top = Math.max(area.top, Math.min(yTop, yBot));
+    var bot = Math.min(area.bottom, Math.max(yTop, yBot));
+    if (bot <= top) return;
+    var ctx = chart.ctx;
+    ctx.save();
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.10)';
+    ctx.fillRect(area.left, top, area.right - area.left, bot - top);
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(area.left, top);
+    ctx.lineTo(area.right, top);
+    ctx.moveTo(area.left, bot);
+    ctx.lineTo(area.right, bot);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.9)';
+    ctx.font = '600 12px Cairo, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('النطاق الطبيعي 70–99', area.right - 8, Math.max(area.top + 14, top + 14));
+    ctx.restore();
+  }
+};
+
 function renderTrendChart() {
   var box = document.getElementById('d-chart-box');
   var emptyEl = document.getElementById('d-chart-empty');
@@ -523,9 +587,20 @@ function renderTrendChart() {
     return;
   }
 
-  var isDark = document.body.classList.contains('dark-mode');
-  var gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
-  var tickColor = isDark ? '#94A3B8' : '#64748B';
+  var pal = _m7ChartPalette();
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var commonTooltip = {
+    rtl: true,
+    displayColors: false,
+    cornerRadius: 12,
+    padding: 12,
+    backgroundColor: pal.surface,
+    titleColor: pal.text,
+    bodyColor: pal.text2,
+    borderColor: pal.lineStrong,
+    borderWidth: 1
+  };
 
   if (currentChartMode === 'risk') {
     if (!currentVisitList.length) {
@@ -538,32 +613,41 @@ function renderTrendChart() {
     var orderedVisits = currentVisitList.slice().reverse();
     var rLabels = orderedVisits.map(function(v) { return v.created_at.slice(0, 10); });
     var rValues = orderedVisits.map(function(v) { return v.risk_score; });
-    var rColors = rValues.map(function(v) { return v >= 70 ? '#EF4444' : '#0D9488'; });
+    var rColors = rValues.map(function(v) { return v >= 70 ? pal.riskHigh : pal.accent; });
 
     trendChart = new Chart(document.getElementById('d-trend-chart'), {
       type: 'line',
+      _m7Mode: 'risk',
       data: {
         labels: rLabels,
         datasets: [{
           label: 'نسبة الخطر (%)',
           data: rValues,
-          borderColor: '#0D9488',
-          backgroundColor: 'rgba(13, 148, 136, 0.10)',
+          borderColor: pal.accent,
+          borderWidth: 2.5,
+          backgroundColor: function(ctx) {
+            return _m7AreaGradient(ctx.chart.ctx, ctx.chart.chartArea);
+          },
           fill: true,
-          tension: 0.3,
+          tension: 0.25,
           pointBackgroundColor: rColors,
-          pointBorderColor: '#FFFFFF',
+          pointBorderColor: pal.surface,
           pointBorderWidth: 1.5,
-          pointRadius: 4.5
+          pointRadius: 3.5,
+          pointHoverRadius: 6,
+          pointHitRadius: 18
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        devicePixelRatio: dpr,
+        animation: reduceMotion ? false : undefined,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false }, tooltip: commonTooltip },
         scales: {
-          x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 11 } } },
-          y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 11 } } }
+          x: { grid: { display: false }, ticks: { color: pal.text2, font: { size: 11 } } },
+          y: { min: 0, max: 100, grid: { color: pal.grid }, ticks: { color: pal.text2, font: { size: 11 } } }
         }
       }
     });
@@ -582,25 +666,32 @@ function renderTrendChart() {
   var ordered = currentHomeReadings.slice().reverse();
   var labels = ordered.map(function(r) { return r.recorded_at.slice(5, 16); });
   var values = ordered.map(function(r) { return r.glucose_value; });
-  var pointColors = values.map(function(v) { return v >= 180 ? '#EF4444' : '#0D9488'; });
+  var pointColors = values.map(function(v) { return (v < 70 || v > 99) ? pal.riskHigh : pal.accent; });
   var thresholdLine = values.map(function() { return 180; });
 
   trendChart = new Chart(document.getElementById('d-trend-chart'), {
     type: 'line',
+    _m7Mode: 'home',
+    plugins: [_normalGlucoseBandPlugin],
     data: {
       labels: labels,
       datasets: [
         {
           label: 'السكر (mg/dL)',
           data: values,
-          borderColor: '#0D9488',
-          backgroundColor: 'rgba(13, 148, 136, 0.10)',
+          borderColor: pal.accent,
+          borderWidth: 2.5,
+          backgroundColor: function(ctx) {
+            return _m7AreaGradient(ctx.chart.ctx, ctx.chart.chartArea);
+          },
           fill: true,
-          tension: 0.3,
+          tension: 0.25,
           pointBackgroundColor: pointColors,
-          pointBorderColor: '#FFFFFF',
+          pointBorderColor: pal.surface,
           pointBorderWidth: 1.5,
-          pointRadius: 4.5
+          pointRadius: 3.5,
+          pointHoverRadius: 6,
+          pointHitRadius: 18
         },
         {
           label: 'حد الارتفاع (180)',
@@ -616,9 +707,12 @@ function renderTrendChart() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      devicePixelRatio: dpr,
+      animation: reduceMotion ? false : undefined,
+      interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: { display: false },
-        tooltip: {
+        tooltip: Object.assign({}, commonTooltip, {
           callbacks: {
             label: function(ctx) {
               if (ctx.datasetIndex === 1) return 'حد الارتفاع: 180 mg/dL';
@@ -626,11 +720,11 @@ function renderTrendChart() {
               return item.glucose_value + ' mg/dL (' + item.reading_type + ') - ' + item.recorded_at;
             }
           }
-        }
+        })
       },
       scales: {
-        x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 11 } } },
-        y: { beginAtZero: false, grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 11 } } }
+        x: { grid: { display: false }, ticks: { color: pal.text2, font: { size: 11 } } },
+        y: { beginAtZero: false, suggestedMin: 60, grid: { color: pal.grid }, ticks: { color: pal.text2, font: { size: 11 } } }
       }
     }
   });

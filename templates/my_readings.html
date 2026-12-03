@@ -16,8 +16,8 @@
 <title>قياسات السكر المنزلية - M7Health</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
-<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=6">
+<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=6">
 </head>
 <body class="rtl-mode">
 
@@ -149,6 +149,39 @@ function escHtml(s){
   return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
+function showToast(text, isErr){
+  var stack = document.getElementById('m7-toast-stack');
+  if(!stack){
+    stack = document.createElement('div');
+    stack.id = 'm7-toast-stack';
+    stack.className = 'm7-toast-stack';
+    document.body.appendChild(stack);
+  }
+  while(stack.children.length >= 2) stack.removeChild(stack.firstChild);
+  var t = document.createElement('div');
+  t.className = 'm7-toast' + (isErr ? ' m7-toast--error' : '');
+  t.setAttribute('role', isErr ? 'alert' : 'status');
+  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 20 20');
+  svg.setAttribute('fill', 'currentColor');
+  var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('fill-rule', 'evenodd');
+  path.setAttribute('clip-rule', 'evenodd');
+  path.setAttribute('d', isErr
+    ? 'M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l6.518 11.591c.75 1.334-.213 2.98-1.742 2.98H3.48c-1.53 0-2.492-1.646-1.743-2.98L8.257 3.1zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-7a1 1 0 00-1 1v3a1 1 0 102 0V7a1 1 0 00-1-1z'
+    : 'M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z');
+  svg.appendChild(path);
+  var span = document.createElement('span');
+  span.textContent = text;
+  t.appendChild(svg);
+  t.appendChild(span);
+  stack.appendChild(t);
+  var delay = isErr ? 6000 : 4000;
+  var timer = setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); }, delay);
+  t.addEventListener('mouseenter', function(){ clearTimeout(timer); });
+  t.addEventListener('mouseleave', function(){ timer = setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); }, 1800); });
+}
+
 function saveReading(){
   var msg = document.getElementById('log-msg');
   var err = document.getElementById('log-err');
@@ -174,12 +207,15 @@ function saveReading(){
   .then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
   .then(function(res){
     if(!res.ok){
-      err.textContent = res.data.error || 'حدث خطأ أثناء الحفظ.';
+      var errMsg = res.data.error || 'حدث خطأ أثناء الحفظ.';
+      err.textContent = errMsg;
       err.style.display = 'block';
+      showToast(errMsg, true);
       return;
     }
     msg.textContent = 'تم حفظ القراءة بنجاح.';
     msg.style.display = 'block';
+    showToast('تم حفظ القراءة بنجاح.', false);
     document.getElementById('glucose_value').value = '';
     document.getElementById('notes').value = '';
 

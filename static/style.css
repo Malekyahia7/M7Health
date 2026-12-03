@@ -2065,3 +2065,176 @@ body.rtl-mode .result-summary {
     text-align: start;
   }
 }
+
+
+/* === PART 2: Model Insights Matrix, Feature Bars, Result Reveal, Loading & Theme Smoothness === */
+:root { color-scheme: light; }
+body.dark-mode { color-scheme: dark; }
+
+/* Smooth 200ms theme switch (enabled only after initial paint) */
+body.theme-anim,
+body.theme-anim .card,
+body.theme-anim .field-input-row,
+body.theme-anim .navbar,
+body.theme-anim .bottom-nav {
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+/* Feature Importance Bars */
+.imp-track {
+  height: 12px;
+  border-radius: 6px;
+}
+.imp-fill {
+  border-radius: 6px;
+  background: rgba(10, 122, 111, 0.55);
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.imp-bars .imp-row:first-child .imp-fill {
+  background: var(--accent-hi);
+}
+
+/* 3x3 Confusion Matrix Grid */
+.cm-grid.cm-grid-3x3 {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 8px;
+  align-items: stretch;
+}
+.cm-axis-corner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  padding: 4px;
+}
+.cm-col-head,
+.cm-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  padding: 6px 8px;
+  background: var(--inset);
+  border-radius: 8px;
+}
+.cm-row-head {
+  writing-mode: horizontal-tb;
+  min-width: 78px;
+}
+.cm-cell {
+  border-radius: 12px;
+  padding: 14px 10px;
+}
+.cm-num {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.cm-pct {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.cm-good,
+body.dark-mode .cm-good {
+  background: rgba(20, 184, 166, 0.18);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border: 1px solid rgba(20, 184, 166, 0.4);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.cm-warn,
+body.dark-mode .cm-warn {
+  background: rgba(245, 158, 11, 0.14);
+  background: color-mix(in srgb, var(--risk-mid) 14%, transparent);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-color: color-mix(in srgb, var(--risk-mid) 35%, transparent);
+}
+.cm-warn .cm-num,
+body.dark-mode .cm-warn .cm-num {
+  color: var(--risk-mid);
+}
+
+/* Subtle Result Reveal & Risk Badge */
+@keyframes resultCardEnter {
+  from { opacity: 0; transform: translateY(6px); }
+}
+.card-result.has-result {
+  scroll-margin-top: 72px;
+  animation: resultCardEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-result.has-result { animation: none; }
+}
+.risk-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.risk-tag svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.risk-tag--low {
+  background: rgba(14, 159, 110, 0.14);
+  border: 1px solid rgba(14, 159, 110, 0.4);
+  color: var(--risk-low);
+}
+.risk-tag--mod {
+  background: rgba(180, 83, 9, 0.14);
+  border: 1px solid rgba(180, 83, 9, 0.4);
+  color: var(--risk-mid);
+}
+.risk-tag--high {
+  background: rgba(220, 38, 38, 0.14);
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  color: var(--risk-high);
+}
+
+/* Body Risk Map Active Organ & Mobile Stack Polish */
+.brm-spot.is-active .organ-shape,
+.brm-spot.is-active .organ-ring {
+  fill-opacity: 0.22;
+  stroke-opacity: 1;
+}
+@media (max-width: 700px) {
+  .brm-grid {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .brm-breakdown {
+    width: 100%;
+  }
+}
+
+/* Non-Blocking Form Submit Loading State */
+.btn-analyze {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.btn-ecg-loader {
+  display: none;
+  width: 22px;
+  height: 16px;
+}
+.btn-analyze.is-loading .btn-ecg-loader {
+  display: inline-block;
+  animation: btnEcgFade 150ms ease 150ms both;
+}
+@keyframes btnEcgFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
