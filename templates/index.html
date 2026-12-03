@@ -16,20 +16,21 @@
 <title>Diabetes Risk Predictor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
 <link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}">
 </head>
 <body>
 
-<div id="splash-screen" class="splash-screen" dir="rtl">
+<div id="splash-screen" class="splash-screen splash" dir="rtl">
   <div class="splash-content">
     <div class="splash-ecg-wrap" dir="ltr">
       <svg class="splash-ecg-svg" viewBox="0 0 280 70" fill="none">
-        <path class="splash-ecg-trace" d="M6 38H74L88 38L98 22L110 56L124 10L138 52L148 38L164 38L172 30L180 38H274" stroke="#10B981" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="splash-ecg-trace" pathLength="1" d="M6 38H74L88 38L98 22L110 56L124 10L138 52L148 38L164 38L172 30L180 38H274" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </div>
     <div class="splash-brand">M7Health</div>
     <div class="splash-slogan">صحتك أولويتنا</div>
+    <div class="splash-divider"></div>
     <div class="splash-note">ملحوظة: هذا نموذج تجريبي للأغراض التعليمية والبحثية فقط، ولا يُغني عن الاستشارة الطبية المتخصصة.</div>
   </div>
 </div>
@@ -39,13 +40,10 @@
   var s = document.getElementById('splash-screen');
   if(!s) return;
   try {
-    if(sessionStorage.getItem('m7_splash_seen')) { s.style.display = 'none'; return; }
+    if(sessionStorage.getItem('m7_splash_seen')) { s.classList.add('is-gone'); return; }
     sessionStorage.setItem('m7_splash_seen', '1');
   } catch(e){}
-  setTimeout(function(){
-    s.classList.add('splash-hide');
-    setTimeout(function(){ s.style.display = 'none'; }, 500);
-  }, 2850);
+  setTimeout(function(){ s.classList.add('is-gone'); }, 3500);
 })();
 </script>
 
@@ -88,6 +86,15 @@
     </div>
   </div>
 </nav>
+<div class="mobile-auth-strip">
+  {% if session.get('username') %}
+    <span class="user-badge">{{ session['username'] }}</span>
+    <a href="{{ url_for('logout') }}" class="nav-auth-btn" data-i18n="btnLogout">Logout</a>
+  {% else %}
+    <a href="{{ url_for('login') }}" class="nav-auth-btn" data-i18n="btnLogin">Login</a>
+    <a href="{{ url_for('register') }}" class="nav-auth-btn nav-auth-primary" data-i18n="btnRegister">Register</a>
+  {% endif %}
+</div>
 
 <!-- ========== TAB 1: ASSESSMENT DASHBOARD ========== -->
 <div id="panel-assessment" class="tab-panel {% if active_tab != 'history' %}active{% endif %}">
@@ -148,10 +155,12 @@
               <input type="number" id="{{ feat }}" name="{{ feat }}"
                      value="{{ form_values.get(feat, '') }}"
                      placeholder="—" step="{{ m.step }}"
+                     inputmode="{{ 'decimal' if feat in ('Glucose', 'Insulin', 'BMI', 'SkinThickness', 'DiabetesPedigreeFunction') else 'numeric' }}"
+                     enterkeyhint="{{ 'done' if feat == 'Age' else 'next' }}"
                      min="{{ m.min }}" max="{{ m.max }}" {% if feat != 'Insulin' %}required{% endif %}>
-              {% if feat == 'BMI' %}<span class="field-unit">kg/m&sup2;</span>
+              {% if feat == 'BMI' %}<span class="field-unit ltr-num">kg/m&sup2;</span>
               {% elif feat == 'Age' %}<span class="field-unit" data-i18n="unit_years">{{ m.unit }}</span>
-              {% elif m.unit %}<span class="field-unit">{{ m.unit }}</span>{% endif %}
+              {% elif m.unit %}<span class="field-unit ltr-num">{{ m.unit }}</span>{% endif %}
             </div>
             {% if m.hint %}<span class="field-hint" data-i18n="hint_{{ feat }}">{{ m.hint }}</span>{% endif %}
           </div>
@@ -169,8 +178,8 @@
                 <span class="field-icon"><svg viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="3" width="14" height="14" rx="3"/></svg></span>
                 <input type="number" id="SkinThickness" name="SkinThickness"
                        value="{{ request.form.get('SkinThickness', '') }}"
-                       placeholder="Optional" step="1" min="0" max="100">
-                <span class="field-unit">mm</span>
+                       placeholder="—" step="1" min="0" max="100" inputmode="decimal" enterkeyhint="next">
+                <span class="field-unit ltr-num">mm</span>
               </div>
               <span class="field-hint" data-i18n="hint_SkinThickness">10-50 typical</span>
             </div>
@@ -182,7 +191,7 @@
                 <span class="field-icon"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M7 2v16M13 2v16M7 5h6M7 10h6M7 15h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></span>
                 <input type="number" id="DiabetesPedigreeFunction" name="DiabetesPedigreeFunction"
                        value="{{ request.form.get('DiabetesPedigreeFunction', '') }}"
-                       placeholder="Optional" step="0.001" min="0" max="3">
+                       placeholder="—" step="0.001" min="0" max="3" inputmode="decimal" enterkeyhint="done">
               </div>
               <span class="field-hint" data-i18n="hint_DiabetesPedigreeFunction">0.08-2.42</span>
             </div>
@@ -227,7 +236,7 @@
         </svg>
       </div>
       <div class="result-big">
-        <span class="result-pct" dir="ltr" style="color:{{ result.risk_color }}"><span id="result-pct-num">0.0</span>%</span>
+        <span class="result-pct ltr-num" style="color:{{ result.risk_color }}"><span id="result-pct-num">0.0</span>%</span>
         <span class="result-status-line" style="color:{{ result.risk_color }}" data-i18n="risk_{{ result.risk_key }}">{{ result.risk_level }}</span>
       </div>
       <p class="result-summary" data-i18n="sum_{{ result.risk_key }}">{{ result.summary }}</p>
@@ -245,7 +254,7 @@
         </svg>
       </div>
       <div class="result-big">
-        <span class="result-pct placeholder-color" dir="ltr">--%</span>
+        <span class="result-pct placeholder-color ltr-num">--%</span>
         <span class="result-status-line placeholder-color" data-i18n="awaitingInput">Awaiting Input</span>
       </div>
       <p class="result-summary placeholder-color" data-i18n="awaitingDesc">Enter patient values and click Analyze Risk to see the prediction.</p>
@@ -516,11 +525,11 @@
           <tbody>
             {% for row in history %}
             <tr>
-              <td>{{ row['created_at'] }}</td>
-              <td>{{ row['glucose'] }} mg/dL</td>
-              <td>{{ row['bmi'] }} kg/m&sup2;</td>
-              <td>{{ row['age'] | int }} yrs</td>
-              <td><strong>{{ row['probability'] }}%</strong></td>
+              <td><span class="ltr-num">{{ row['created_at'] }}</span></td>
+              <td><span class="ltr-num">{{ row['glucose'] }} mg/dL</span></td>
+              <td><span class="ltr-num">{{ row['bmi'] }} kg/m&sup2;</span></td>
+              <td><span class="ltr-num">{{ row['age'] | int }}</span> yrs</td>
+              <td><strong class="ltr-num">{{ row['probability'] }}%</strong></td>
               <td>
                 {% if row['risk_level'] == 'Low Risk' %}
                 <span class="risk-tag" style="background:#ECFDF5;color:#065F46;">LOW RISK</span>
@@ -741,8 +750,9 @@ function setLang(lang){
 })();
 function switchTab(name, el){
   document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });
-  document.querySelectorAll('.nav-link').forEach(function(a){ a.classList.remove('active'); });
+  document.querySelectorAll('.nav-link, .bottom-nav-item').forEach(function(a){ a.classList.remove('active'); });
   document.getElementById('panel-' + name).classList.add('active');
+  document.querySelectorAll('a[href="#' + name + '"]').forEach(function(a){ a.classList.add('active'); });
   if(el) el.classList.add('active');
 }
 function toggleBMI(){document.getElementById('bmi-calc').classList.toggle('hidden')}
@@ -1030,5 +1040,29 @@ updateSimulator();
 {% endif %}
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}</script>
+<nav class="bottom-nav" aria-label="Mobile Navigation">
+  <a href="#assessment" class="bottom-nav-item {% if active_tab != 'history' %}active{% endif %}" onclick="event.preventDefault();switchTab('assessment',this)">
+    <span class="bottom-nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6M12 9v6"/><rect x="3" y="4" width="18" height="16" rx="3"/></svg></span>
+    <span data-i18n="navAssessment">Assessment</span>
+  </a>
+  <a href="#insights" class="bottom-nav-item" onclick="event.preventDefault();switchTab('insights',this)">
+    <span class="bottom-nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 15V9M12 15V5M17 15v-3"/></svg></span>
+    <span data-i18n="navInsights">Model Insights</span>
+  </a>
+  {% if session.get('username') %}
+  <a href="#history" class="bottom-nav-item {% if active_tab == 'history' %}active{% endif %}" onclick="event.preventDefault();switchTab('history',this)">
+    <span class="bottom-nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+    <span data-i18n="navHistory">My History</span>
+  </a>
+  <a href="{{ url_for('my_readings') }}" class="bottom-nav-item">
+    <span class="bottom-nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3s-6 7-6 11a6 6 0 1012 0C18 10 12 3 12 3z"/></svg></span>
+    <span data-i18n="navHomeLog">Home Readings</span>
+  </a>
+  {% endif %}
+  <a href="{{ url_for('checkin') }}" class="bottom-nav-item">
+    <span class="bottom-nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span>
+    <span data-i18n="navClinic">Clinic Triage</span>
+  </a>
+</nav>
 </body>
 </html>
