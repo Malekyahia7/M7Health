@@ -809,68 +809,8 @@ body.dark-mode .footer-brand {
   color: #CBD5E1;
 }
 
-/* === Splash Screen === */
-.splash-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  background: #F8FAFC;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: opacity 0.45s ease;
-}
-.splash-screen.splash-hide {
-  opacity: 0;
-  pointer-events: none;
-}
-.splash-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 8px;
-}
-.splash-heart-wrap {
-  width: 76px;
-  height: 76px;
-  animation: splashBeat 1.4s ease-in-out infinite;
-}
-.splash-heart {
-  width: 100%;
-  height: 100%;
-}
-.splash-ecg {
-  stroke-dasharray: 80;
-  stroke-dashoffset: 80;
-  animation: splashPulse 1.4s ease-in-out infinite;
-}
-.splash-brand {
-  font-family: 'Inter', sans-serif;
-  font-size: 2rem;
-  font-weight: 700;
-  color: #0F172A;
-  letter-spacing: -0.02em;
-  margin-top: 4px;
-}
-.splash-slogan {
-  font-family: 'Cairo', sans-serif;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #475569;
-}
-@keyframes splashBeat {
-  0%, 100% { transform: scale(1); }
-  25% { transform: scale(1.07); }
-  45% { transform: scale(1); }
-  65% { transform: scale(1.04); }
-}
-@keyframes splashPulse {
-  0% { stroke-dashoffset: 80; }
-  60%, 100% { stroke-dashoffset: 0; }
-}
 @media print {
-  .splash-screen { display: none !important; }
+  .splash { display: none !important; }
 }
 
 /* === RTL / Arabic Mode === */
@@ -973,15 +913,6 @@ body.dark-mode .team-role-badge { background: rgba(13,148,136,0.16); color: #5EE
 }
 @media (max-width: 560px) {
   .team-grid { grid-template-columns: 1fr; }
-}
-
-.splash-note {
-  font-family: 'Cairo', sans-serif;
-  font-size: 0.82rem;
-  color: #64748B;
-  margin-top: 12px;
-  max-width: 380px;
-  line-height: 1.6;
 }
 
 /* === UI/UX Upgrades: Segmented Nav, Tabular Nums, Inline BMI, RTL Units === */
@@ -1087,74 +1018,6 @@ body.dark-mode .optional-box {
   border-color: #24324B;
 }
 body.dark-mode .optional-box summary { color: #94A3B8; }
-
-/* === Animated ECG Trace Splash Screen Override === */
-.splash-screen {
-  background: #F8FAFC;
-  transition: opacity 0.5s ease, transform 0.5s ease;
-}
-.splash-screen.splash-hide {
-  opacity: 0;
-  transform: scale(1.03);
-  pointer-events: none;
-}
-body.dark-mode .splash-screen {
-  background: #0F172A;
-}
-.splash-ecg-wrap {
-  width: 240px;
-  max-width: 80vw;
-  margin-bottom: 6px;
-}
-.splash-ecg-svg {
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.5));
-}
-.splash-ecg-trace {
-  stroke-dasharray: 420;
-  stroke-dashoffset: 420;
-  animation: ecgDraw 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.splash-brand {
-  font-size: 2.75rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: #0F172A;
-  text-shadow: 0 0 22px rgba(16, 185, 129, 0.25);
-  opacity: 0;
-  transform: translateY(8px);
-  animation: splashFadeUp 0.55s ease 0.95s forwards;
-}
-body.dark-mode .splash-brand {
-  color: #F8FAFC;
-  text-shadow: 0 0 24px rgba(16, 185, 129, 0.4);
-}
-.splash-slogan {
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #475569;
-  opacity: 0;
-  transform: translateY(6px);
-  animation: splashFadeUp 0.5s ease 1.25s forwards;
-}
-body.dark-mode .splash-slogan {
-  color: #CBD5E1;
-}
-.splash-note {
-  opacity: 0;
-  animation: splashFadeUp 0.5s ease 1.45s forwards;
-}
-body.dark-mode .splash-note {
-  color: #94A3B8;
-}
-@keyframes ecgDraw {
-  to { stroke-dashoffset: 0; }
-}
-@keyframes splashFadeUp {
-  to { opacity: 1; transform: translateY(0); }
-}
 
 /* === Body Risk Map (Explainable AI) === */
 .brm-grid {
@@ -1767,47 +1630,6 @@ body.dark-mode .brm-idle-box {
   font-size: 13.5px;
 }
 
-/* Splash Screen Polish */
-.splash-screen {
-  min-height: 100dvh;
-  overflow: hidden;
-  background: var(--bg);
-}
-body.dark-mode .splash-screen {
-  background: var(--bg);
-}
-.splash-ecg-wrap {
-  width: clamp(220px, 40vw, 320px);
-  margin-inline: auto;
-}
-.splash-ecg-trace {
-  stroke-width: 2.5px;
-  filter: drop-shadow(0 0 6px rgba(45, 212, 191, 0.5));
-}
-.splash-brand {
-  text-shadow: none;
-}
-body.dark-mode .splash-brand {
-  color: var(--text);
-  text-shadow: 0 2px 14px rgba(45, 212, 191, 0.16);
-}
-.splash-slogan {
-  color: var(--text-2);
-}
-.splash-note,
-body.dark-mode .splash-note {
-  font-family: 'Cairo', sans-serif;
-  font-weight: 400;
-  font-size: 14.5px;
-  line-height: 1.9;
-  color: var(--text-2);
-  max-width: 52ch;
-  margin-inline: auto;
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-
 /* Footer Team Cards */
 .team-grid {
   display: grid;
@@ -1958,7 +1780,146 @@ body.rtl-mode .result-summary {
   overflow: visible;
 }
 
-/* 1. Splash screen uses original smooth ECG draw & fade-out */
+/* === Step 3: Exact Pure-CSS Splash Screen Choreography === */
+body:has(.splash:not(.is-gone)) {
+  overflow: hidden;
+}
+.splash {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --k: 1;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--bg);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding: calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+  animation: splashOverlayOut calc(300ms * var(--k)) var(--ease-in-out) calc(3150ms * var(--k)) forwards;
+}
+.splash.splash--quick {
+  --k: 0.5;
+}
+.splash.is-gone {
+  display: none !important;
+}
+.splash-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 100%;
+  animation: splashStageOut calc(250ms * var(--k)) var(--ease-in) calc(3000ms * var(--k)) forwards;
+}
+.splash-ecg {
+  width: clamp(200px, 56vw, 320px);
+  height: auto;
+  overflow: visible;
+  margin-bottom: 24px;
+  animation: splashEcgGlow calc(400ms * var(--k)) linear calc(700ms * var(--k)) both;
+}
+.splash-ecg-path {
+  stroke: var(--accent-hi);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: splashEcgDraw calc(800ms * var(--k)) var(--ease-in-out) calc(150ms * var(--k)) both;
+}
+.splash-wordmark {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: clamp(36px, 11vw, 56px);
+  font-weight: 700;
+  line-height: 1.08;
+  color: var(--text);
+  margin-bottom: 12px;
+  animation: splashWordmarkReveal calc(600ms * var(--k)) var(--ease-out) calc(600ms * var(--k)) both;
+}
+.splash-tagline {
+  font-family: 'Cairo', sans-serif;
+  font-size: clamp(17px, 4.8vw, 20px);
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: 32px;
+  animation: splashTaglineIn calc(450ms * var(--k)) var(--ease-out) calc(1150ms * var(--k)) both;
+}
+.splash-rule {
+  width: min(220px, 60vw);
+  height: 1px;
+  background: var(--line);
+  margin-bottom: 16px;
+  transform-origin: right;
+  animation: splashRuleIn calc(350ms * var(--k)) var(--ease-out) calc(1500ms * var(--k)) both;
+}
+.splash-disclaimer {
+  font-family: 'Cairo', sans-serif;
+  font-weight: 400;
+  font-size: 14.5px;
+  line-height: 1.9;
+  color: var(--text-2);
+  max-width: 52ch;
+  margin-inline: auto;
+  animation: splashDisclaimerIn calc(500ms * var(--k)) var(--ease-out) calc(1650ms * var(--k)) both;
+}
+@media (max-height: 480px) {
+  .splash-ecg { width: 170px; margin-bottom: 12px; }
+  .splash-wordmark { font-size: 32px; margin-bottom: 6px; }
+  .splash-tagline { margin-bottom: 14px; }
+  .splash-rule { margin-bottom: 10px; }
+  .splash-disclaimer { font-size: 13px; line-height: 1.6; }
+}
+
+@keyframes splashEcgDraw {
+  from { stroke-dashoffset: 1; }
+}
+@keyframes splashEcgGlow {
+  from { filter: drop-shadow(0 0 0 rgba(45, 212, 191, 0)); }
+  to { filter: drop-shadow(0 0 6px rgba(45, 212, 191, 0.5)); }
+}
+@keyframes splashWordmarkReveal {
+  from { clip-path: inset(0 100% 0 0); opacity: 0; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes splashTaglineIn {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes splashRuleIn {
+  from { transform: scaleX(0); opacity: 0; }
+}
+@keyframes splashDisclaimerIn {
+  from { opacity: 0; }
+}
+@keyframes splashStageOut {
+  to { opacity: 0; transform: scale(0.985); }
+}
+@keyframes splashOverlayOut {
+  to { opacity: 0; visibility: hidden; pointer-events: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-stage,
+  .splash-ecg,
+  .splash-ecg-path,
+  .splash-wordmark,
+  .splash-tagline,
+  .splash-rule,
+  .splash-disclaimer {
+    animation: none !important;
+    opacity: 1 !important;
+    clip-path: none !important;
+    stroke-dashoffset: 0 !important;
+    transform: none !important;
+  }
+  .splash {
+    animation: splashOverlayOut 200ms linear 1400ms forwards !important;
+  }
+}
 
 /* 2. Mobile Bottom Navigation & Compact App Bar (<= 640px) */
 .bottom-nav {
