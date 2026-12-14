@@ -16,7 +16,7 @@
 <title>قياسات السكر المنزلية - M7Health</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=7">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=8">
 <link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=7">
 </head>
 <body class="rtl-mode">
@@ -45,6 +45,7 @@
 
     <div id="log-msg" class="alert-success" style="display:none;"></div>
     <div id="log-err" class="alert" style="display:none;"></div>
+    <div id="critical-alert" class="glucose-alert-banner" role="alert" style="display:none;"></div>
 
     <form id="home-log-form" onsubmit="event.preventDefault();saveReading();">
       <div class="fields-grid">
@@ -99,7 +100,7 @@
           <tr>
             <td data-label="التاريخ والوقت"><span class="ltr-num">{{ r['recorded_at'] }}</span></td>
             <td data-label="النوع">{{ r['reading_type'] }}</td>
-            <td data-label="القراءة"><strong class="ltr-num">{{ r['glucose_value'] }} mg/dL</strong></td>
+            <td data-label="القراءة"><strong class="ltr-num">{{ r['glucose_value'] }} mg/dL</strong>{% if r['status'] %}<span class="glucose-pill glucose-pill--{{ r['status']['level'] }}">{{ r['status']['badge'] }}</span>{% endif %}</td>
             <td data-label="ملاحظات">{{ r['notes'] or '-' }}</td>
           </tr>
           {% else %}
@@ -180,8 +181,11 @@ function showToast(text, isErr){
 function saveReading(){
   var msg = document.getElementById('log-msg');
   var err = document.getElementById('log-err');
+  var crit = document.getElementById('critical-alert');
   msg.style.display = 'none';
   err.style.display = 'none';
+  crit.style.display = 'none';
+  crit.innerHTML = '';
 
   var payload = {
     glucose_value: document.getElementById('glucose_value').value,
@@ -208,15 +212,22 @@ function saveReading(){
       showToast(errMsg, true);
       return;
     }
-    msg.textContent = 'تم حفظ القراءة بنجاح.';
-    msg.style.display = 'block';
-    showToast('تم حفظ القراءة بنجاح.', false);
+    if(res.data.alert){
+      crit.innerHTML = '<div class="glucose-alert-title">' + escHtml(res.data.alert.title) + '</div><p class="glucose-alert-text">' + escHtml(res.data.alert.guidance) + '</p>';
+      crit.style.display = 'block';
+      showToast(res.data.alert.title, true);
+    } else {
+      msg.textContent = 'تم حفظ القراءة بنجاح.';
+      msg.style.display = 'block';
+      showToast('تم حفظ القراءة بنجاح.', false);
+    }
     document.getElementById('glucose_value').value = '';
     document.getElementById('notes').value = '';
 
     var tbody = document.getElementById('readings-body');
     tbody.innerHTML = res.data.readings.map(function(r){
-      return '<tr><td data-label="التاريخ والوقت"><span class="ltr-num">' + escHtml(r.recorded_at) + '</span></td><td data-label="النوع">' + escHtml(r.reading_type) + '</td><td data-label="القراءة"><strong class="ltr-num">' + escHtml(r.glucose_value) + ' mg/dL</strong></td><td data-label="ملاحظات">' + escHtml(r.notes || '-') + '</td></tr>';
+      var pill = r.status ? '<span class="glucose-pill glucose-pill--' + escHtml(r.status.level) + '">' + escHtml(r.status.badge) + '</span>' : '';
+      return '<tr><td data-label="التاريخ والوقت"><span class="ltr-num">' + escHtml(r.recorded_at) + '</span></td><td data-label="النوع">' + escHtml(r.reading_type) + '</td><td data-label="القراءة"><strong class="ltr-num">' + escHtml(r.glucose_value) + ' mg/dL</strong>' + pill + '</td><td data-label="ملاحظات">' + escHtml(r.notes || '-') + '</td></tr>';
     }).join('');
   })
   .catch(function(){

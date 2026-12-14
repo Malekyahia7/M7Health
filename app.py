@@ -1101,20 +1101,32 @@ def api_doctor_patient(patient_code):
             "created_at": p["created_at"],
         }
 
-    home_readings = [
-        {
+    home_readings = []
+    for hr in hr_rows:
+        st = classify_home_glucose(hr["glucose_value"], hr["reading_type"])
+        home_readings.append({
             "id": hr["id"],
             "glucose_value": hr["glucose_value"],
             "reading_type": hr["reading_type"],
             "notes": hr["notes"] or "",
             "recorded_at": hr["recorded_at"],
-        }
-        for hr in hr_rows
-    ]
+            "status": st,
+        })
 
     fasting_vals = [x["glucose_value"] for x in home_readings if x["reading_type"] == "صائم"]
     post_vals = [x["glucose_value"] for x in home_readings if x["reading_type"] == "فاطر"]
     all_vals = [x["glucose_value"] for x in home_readings]
+    critical_list = [x for x in home_readings if x["status"]["is_critical"]]
+    latest_critical = None
+    if critical_list:
+        lc = critical_list[0]
+        latest_critical = {
+            "glucose_value": lc["glucose_value"],
+            "reading_type": lc["reading_type"],
+            "recorded_at": lc["recorded_at"],
+            "badge": lc["status"]["badge"],
+            "level": lc["status"]["level"],
+        }
 
     home_summary = {
         "avg_fasting": round(sum(fasting_vals) / len(fasting_vals), 1) if fasting_vals else None,
@@ -1122,6 +1134,8 @@ def api_doctor_patient(patient_code):
         "min_val": min(all_vals) if all_vals else None,
         "max_val": max(all_vals) if all_vals else None,
         "total_count": len(all_vals),
+        "critical_count": len(critical_list),
+        "latest_critical": latest_critical,
     }
 
     return jsonify({
@@ -1138,6 +1152,59 @@ def api_doctor_patient(patient_code):
         "home_readings": home_readings,
         "home_summary": home_summary,
     })
+
+
+def classify_home_glucose(glucose_value, reading_type="عشوائي"):
+    val = float(glucose_value)
+    if val < 54:
+        return {
+            "level": "critical_low",
+            "is_critical": True,
+            "badge": "هبوط حرج جدًا",
+            "title": "تنبيه طارئ: هبوط حاد جدًا في سكر الدم",
+            "guidance": "القراءة أقل من 54 mg/dL. تناول فورًا 15 جم سكر سريع الامتصاص (نصف كوب عصير أو 3 ملاعق سكر في ماء)، وأعد القياس بعد 15 دقيقة. تواصل مع الطوارئ أو الطبيب فورًا إذا استمرت الأعراض.",
+        }
+    if val < 70:
+        return {
+            "level": "critical_low",
+            "is_critical": True,
+            "badge": "هبوط حاد",
+            "title": "تنبيه طبي: هبوط في سكر الدم",
+            "guidance": "القراءة أقل من 70 mg/dL. يُنصح باتباع قاعدة 15-15 (تناول 15 جم سكر سريع الامتصاص وإعادة القياس بعد 15 دقيقة)، والتواصل مع الطبيب إذا تكرر الهبوط.",
+        }
+    if val >= 300:
+        return {
+            "level": "critical_high",
+            "is_critical": True,
+            "badge": "ارتفاع حرج جدًا",
+            "title": "تنبيه طارئ: ارتفاع شديد جدًا في سكر الدم",
+            "guidance": "القراءة 300 mg/dL أو أكثر. اشرب كمية كافية من الماء، تجنب المجهود البدني العنيف، وافحص الأسيتون إن أمكن. تواصل مع الطبيب أو الطوارئ فورًا خاصة مع وجود غثيان أو دوخة أو ضيق تنفس.",
+        }
+    if val >= 250:
+        return {
+            "level": "critical_high",
+            "is_critical": True,
+            "badge": "ارتفاع حاد",
+            "title": "تنبيه طبي: ارتفاع حاد في سكر الدم",
+            "guidance": "القراءة 250 mg/dL أو أكثر. يُنصح بشرب الماء، تجنب المجهود العنيف، ومراجعة الطبيب لتعديل الخطة العلاجية، خاصة إذا ظهرت أعراض مثل العطش الشديد أو الغثيان.",
+        }
+    is_fasting = (reading_type == "صائم")
+    normal_max = 99 if is_fasting else 139
+    if val <= normal_max:
+        return {
+            "level": "normal",
+            "is_critical": False,
+            "badge": "طبيعي",
+            "title": "",
+            "guidance": "",
+        }
+    return {
+        "level": "elevated",
+        "is_critical": False,
+        "badge": "مرتفع",
+        "title": "",
+        "guidance": "",
+    }
 
 
 @app.route("/my-readings", methods=["GET"])
@@ -1161,9 +1228,15 @@ def my_readings():
     ).fetchone()
     conn.close()
 
+    enriched = []
+    for r in rows:
+        item = dict(r)
+        item["status"] = classify_home_glucose(item["glucose_value"], item["reading_type"])
+        enriched.append(item)
+
     return render_template(
         "my_readings.html",
-        readings=rows,
+        readings=enriched,
         linked_code=linked["patient_code"] if linked else "",
     )
 
@@ -1220,9 +1293,18 @@ def api_home_log():
     ).fetchall()
     conn.close()
 
+    current_status = classify_home_glucose(glucose_value, reading_type)
+    enriched_rows = []
+    for r in rows:
+        item = dict(r)
+        item["status"] = classify_home_glucose(item["glucose_value"], item["reading_type"])
+        enriched_rows.append(item)
+
     return jsonify({
         "ok": True,
-        "readings": [dict(r) for r in rows],
+        "alert": current_status if current_status["is_critical"] else None,
+        "status": current_status,
+        "readings": enriched_rows,
     })
 
 

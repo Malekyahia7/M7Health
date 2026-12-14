@@ -16,7 +16,7 @@
 <title>M7Health Smart Clinic Triage - لوحة الطبيب</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}?v=7">
+<link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}?v=8">
 <link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=7">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -207,6 +207,7 @@
               <button type="button" id="btn-chart-risk" class="ct-btn" onclick="switchChartMode('risk')">تطور نسبة الخطر</button>
             </div>
           </div>
+          <div id="d-home-critical-alert" class="glucose-alert-banner" role="alert" style="display:none;"></div>
           <div class="home-summary-strip" id="d-home-summary"></div>
           <div class="chart-box" id="d-chart-box"><canvas id="d-trend-chart"></canvas></div>
           <p class="sub" id="d-chart-empty" style="display:none;margin-bottom:10px;">لا توجد قراءات كافية للرسم البياني</p>
@@ -474,6 +475,19 @@ function showPatientDetail(p, visitsList) {
 
   if (p.home_readings && p.home_summary) {
     var hs = p.home_summary;
+    var critBox = document.getElementById('d-home-critical-alert');
+    if (critBox) {
+      if (hs.critical_count > 0 && hs.latest_critical) {
+        var lc = hs.latest_critical;
+        critBox.innerHTML =
+          '<div class="glucose-alert-title">تنبيه قراءات حرجة في المنزل (' + escHtml(hs.critical_count) + ')</div>' +
+          '<p class="glucose-alert-text">آخر قراءة حرجة: <strong class="ltr-num">' + escHtml(lc.glucose_value) + ' mg/dL</strong> (' + escHtml(lc.badge) + ' - ' + escHtml(lc.reading_type) + ') بتاريخ <span class="ltr-num">' + escHtml(lc.recorded_at) + '</span>.</p>';
+        critBox.style.display = 'block';
+      } else {
+        critBox.style.display = 'none';
+        critBox.innerHTML = '';
+      }
+    }
     document.getElementById('d-home-summary').innerHTML =
       '<div><span>متوسط الصائم</span><strong>' + (hs.avg_fasting !== null ? escHtml(hs.avg_fasting) : '-') + '</strong></div>' +
       '<div><span>متوسط الفاطر</span><strong>' + (hs.avg_post_meal !== null ? escHtml(hs.avg_post_meal) : '-') + '</strong></div>' +
@@ -484,7 +498,8 @@ function showPatientDetail(p, visitsList) {
       document.getElementById('d-home-table-wrap').innerHTML =
         '<table class="compare-table"><thead><tr><th>التاريخ</th><th>النوع</th><th>القراءة</th><th>ملاحظات</th></tr></thead><tbody>' +
         p.home_readings.map(function(hr) {
-          return '<tr><td>' + escHtml(hr.recorded_at) + '</td><td>' + escHtml(hr.reading_type) + '</td><td><strong>' + escHtml(hr.glucose_value) + '</strong></td><td>' + escHtml(hr.notes || '-') + '</td></tr>';
+          var pill = hr.status ? '<span class="glucose-pill glucose-pill--' + escHtml(hr.status.level) + '">' + escHtml(hr.status.badge) + '</span>' : '';
+          return '<tr><td><span class="ltr-num">' + escHtml(hr.recorded_at) + '</span></td><td>' + escHtml(hr.reading_type) + '</td><td><strong class="ltr-num">' + escHtml(hr.glucose_value) + '</strong>' + pill + '</td><td>' + escHtml(hr.notes || '-') + '</td></tr>';
         }).join('') +
         '</tbody></table>';
     } else {
