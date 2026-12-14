@@ -16,8 +16,8 @@
 <title>M7Health Smart Clinic Triage - استقبال المرضى</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}?v=7">
+<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=7">
 </head>
 <body>
 
@@ -112,35 +112,35 @@
         </div>
         <div class="field">
           <label for="Age">العمر (سنة)</label>
-          <input type="number" id="Age" name="Age" min="1" max="120" step="1" required>
+          <input inputmode="decimal" type="number" id="Age" name="Age" min="1" max="120" step="1" required>
         </div>
         <div class="field">
           <label for="Pregnancies">عدد مرات الحمل (0 للذكور)</label>
-          <input type="number" id="Pregnancies" name="Pregnancies" min="0" max="20" step="1" value="0" required>
+          <input inputmode="decimal" type="number" id="Pregnancies" name="Pregnancies" min="0" max="20" step="1" value="0" required>
         </div>
         <div class="field">
           <label for="Glucose">سكر الدم (mg/dL)</label>
-          <input type="number" id="Glucose" name="Glucose" min="0" max="500" step="1" required>
+          <input inputmode="decimal" type="number" id="Glucose" name="Glucose" min="0" max="500" step="1" required>
         </div>
         <div class="field">
           <label for="BloodPressure">ضغط الدم (mmHg)</label>
-          <input type="number" id="BloodPressure" name="BloodPressure" min="0" max="200" step="1" required>
+          <input inputmode="decimal" type="number" id="BloodPressure" name="BloodPressure" min="0" max="200" step="1" required>
         </div>
         <div class="field">
           <label for="Insulin">الإنسولين (اختياري - µU/mL)</label>
-          <input type="number" id="Insulin" name="Insulin" min="0" max="900" step="1" placeholder="اختياري">
+          <input inputmode="decimal" type="number" id="Insulin" name="Insulin" min="0" max="900" step="1" placeholder="اختياري">
         </div>
         <div class="field">
           <label for="BMI">مؤشر كتلة الجسم (BMI)</label>
-          <input type="number" id="BMI" name="BMI" min="0" max="70" step="0.1" placeholder="يحسب تلقائياً أو أدخله" required>
+          <input inputmode="decimal" type="number" id="BMI" name="BMI" min="0" max="70" step="0.1" placeholder="يحسب تلقائياً أو أدخله" required>
         </div>
       </div>
 
       <div class="bmi-box">
         <span class="bmi-title">حاسبة BMI السريعة (اختياري):</span>
         <div class="bmi-inputs">
-          <input type="number" id="weight" name="weight" placeholder="الوزن (كجم)" step="0.1" oninput="liveBMI()">
-          <input type="number" id="height" name="height" placeholder="الطول (سم)" step="0.1" oninput="liveBMI()">
+          <input inputmode="decimal" type="number" id="weight" name="weight" placeholder="الوزن (كجم)" step="0.1" oninput="liveBMI()">
+          <input inputmode="decimal" type="number" id="height" name="height" placeholder="الطول (سم)" step="0.1" oninput="liveBMI()">
           <span id="bmi-preview" class="bmi-preview"></span>
         </div>
       </div>
@@ -167,10 +167,10 @@
         <div class="team-name">Malek Yahia El-Sayed Yassin</div>
         <span class="team-role-badge">Team Leader</span>
       </div>
-      <div class="team-card" style="justify-content:center;">
+      <div class="team-card">
         <div class="team-name">Mohamed Abdelfattah Rizk</div>
       </div>
-      <div class="team-card" style="justify-content:center;">
+      <div class="team-card">
         <div class="team-name">Karim Abdel Azim</div>
       </div>
     </div>

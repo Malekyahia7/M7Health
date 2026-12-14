@@ -36,7 +36,7 @@
     margin-top: 12px !important;
   }
   .dashboard, .insights-grid, .triage-grid, .sim-grid, .brm-grid, .fields-grid, .form-grid, .wa-checks, .wa-fields {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: 1fr;
     gap: 12px !important;
   }
   .stats-bar, .admin-stats, .stat-grid {
@@ -79,7 +79,7 @@
     padding: 20px;
   }
   .team-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: 1fr;
   }
   .team-footer {
     padding: 16px 14px 20px !important;

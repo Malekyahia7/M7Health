@@ -510,10 +510,11 @@ body.dark-mode .wa-field input { background: #131C31; border-color: #2D3B55; col
 }
 .team-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
 }
 .team-card {
+  justify-content: center;
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
   border-radius: 10px;

@@ -16,8 +16,8 @@
 <title>M7Health Smart Clinic Triage - لوحة الطبيب</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=6">
+<link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}?v=7">
+<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=7">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -118,7 +118,7 @@
         <span class="live-dot">تحديث تلقائي كل 10 ثوانٍ</span>
       </div>
       <form class="lookup-row" onsubmit="event.preventDefault();lookupPatient();">
-        <input type="number" id="lookup-code" placeholder="رقم الملف (مثال: 1200)" min="1">
+        <input inputmode="decimal" type="number" id="lookup-code" placeholder="رقم الملف (مثال: 1200)" min="1">
         <button type="submit" class="btn-lookup">بحث</button>
       </form>
       <div id="lookup-error" class="lookup-error" style="display:none;"></div>
@@ -269,10 +269,10 @@
         <div class="team-name">Malek Yahia El-Sayed Yassin</div>
         <span class="team-role-badge">Team Leader</span>
       </div>
-      <div class="team-card" style="justify-content:center;">
+      <div class="team-card">
         <div class="team-name">Mohamed Abdelfattah Rizk</div>
       </div>
-      <div class="team-card" style="justify-content:center;">
+      <div class="team-card">
         <div class="team-name">Karim Abdel Azim</div>
       </div>
     </div>

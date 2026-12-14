@@ -16,8 +16,8 @@
 <title>Diabetes Risk Predictor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=6">
-<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=6">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=7">
+<link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=7">
 </head>
 <body>
 
@@ -113,11 +113,11 @@
         <div class="bmi-inner">
           <div class="bmi-field">
             <label data-i18n="lblHeight">Height (cm)</label>
-            <input type="number" id="bmi-h" placeholder="170" step="0.1" oninput="calcBMI(true)">
+            <input inputmode="decimal" type="number" id="bmi-h" placeholder="170" step="0.1" oninput="calcBMI(true)">
           </div>
           <div class="bmi-field">
             <label data-i18n="lblWeight">Weight (kg)</label>
-            <input type="number" id="bmi-w" placeholder="70" step="0.1" oninput="calcBMI(true)">
+            <input inputmode="decimal" type="number" id="bmi-w" placeholder="70" step="0.1" oninput="calcBMI(true)">
           </div>
           <button type="button" class="pill pill-green" onclick="calcBMI(false)" data-i18n="btnFillBmi">Fill BMI</button>
         </div>
@@ -598,10 +598,10 @@
         <div class="team-name">Malek Yahia El-Sayed Yassin</div>
         <span class="team-role-badge">Team Leader</span>
       </div>
-      <div class="team-card" style="justify-content:center;">
+      <div class="team-card">
         <div class="team-name">Mohamed Abdelfattah Rizk</div>
       </div>
-      <div class="team-card" style="justify-content:center;">
+      <div class="team-card">
         <div class="team-name">Karim Abdel Azim</div>
       </div>
     </div>
