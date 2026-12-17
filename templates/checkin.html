@@ -35,7 +35,7 @@
 </div>
 <script>
 (function(){
-  try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
+  try { if(localStorage.getItem('m7-theme') !== 'light') document.body.classList.add('dark-mode'); } catch(e){ document.body.classList.add('dark-mode'); }
   var s = document.getElementById('splash-screen');
   if(!s) return;
   try {
@@ -172,7 +172,7 @@
 </footer>
 
 <script>
-try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
+try { if(localStorage.getItem('m7-theme') !== 'light') document.body.classList.add('dark-mode'); } catch(e){ document.body.classList.add('dark-mode'); }
 </script>
 
 <script>

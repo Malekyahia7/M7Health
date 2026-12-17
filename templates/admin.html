@@ -495,7 +495,7 @@
 </footer>
 
 <script>
-try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
+try { if(localStorage.getItem('m7-theme') !== 'light') document.body.classList.add('dark-mode'); } catch(e){ document.body.classList.add('dark-mode'); }
 function openAdminTab(name, btn) {
   document.querySelectorAll('.apanel').forEach(function(p) { p.classList.remove('active'); });
   document.querySelectorAll('.atab').forEach(function(b) { b.classList.remove('active'); });

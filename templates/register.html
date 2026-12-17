@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=7">
 </head>
 <body>
+<script>try{if(localStorage.getItem('m7-theme')!=='light')document.body.classList.add('dark-mode');}catch(e){document.body.classList.add('dark-mode');}</script>
 
 <nav class="navbar">
   <div class="navbar-inner">
@@ -27,6 +28,16 @@
       <img src="/static/icons/logo-emblem.png" alt="M7Health" class="nav-emblem">
       <span class="navbar-title">Diabetes Risk Predictor</span>
     </a>
+    <div class="navbar-auth">
+      <div class="theme-switch icon-switch" role="group" aria-label="Theme toggle">
+        <button type="button" id="btn-light" class="theme-btn theme-icon-btn" onclick="setTheme('light')" title="Light Mode" aria-label="Light Mode">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </button>
+        <button type="button" id="btn-dark" class="theme-btn theme-icon-btn active" onclick="setTheme('dark')" title="Dark Mode" aria-label="Dark Mode">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
   </div>
 </nav>
 
@@ -47,7 +58,7 @@
       </div>
       <div class="auth-field">
         <label for="password">Password</label>
-        <input type="password" id="password" name="password" placeholder="At least 4 characters" required>
+        <input type="password" id="password" name="password" placeholder="At least 6 characters" required>
       </div>
       <div class="auth-field">
         <label for="confirm_password">Confirm Password</label>
@@ -67,6 +78,24 @@
   <span class="footer-brand"><span class="footer-monogram">M7</span> M7 Group</span>
 </footer>
 
-<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}</script>
+<script>
+function setTheme(mode, skipAnim){
+  if(!skipAnim) document.body.classList.add('theme-anim');
+  var isDark = (mode !== 'light');
+  document.body.classList.toggle('dark-mode', isDark);
+  var bl = document.getElementById('btn-light');
+  var bd = document.getElementById('btn-dark');
+  if(bl && bd){
+    bl.classList.toggle('active', !isDark);
+    bd.classList.toggle('active', isDark);
+  }
+  try { localStorage.setItem('m7-theme', isDark ? 'dark' : 'light'); } catch(e){}
+}
+try {
+  var savedTheme = localStorage.getItem('m7-theme');
+  setTheme(savedTheme === 'light' ? 'light' : 'dark', true);
+} catch(e){ setTheme('dark', true); }
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}
+</script>
 </body>
 </html>

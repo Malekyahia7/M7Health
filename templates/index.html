@@ -35,7 +35,7 @@
 </div>
 <script>
 (function(){
-  try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
+  try { if(localStorage.getItem('m7-theme') !== 'light') document.body.classList.add('dark-mode'); } catch(e){ document.body.classList.add('dark-mode'); }
   var s = document.getElementById('splash-screen');
   if(!s) return;
   try {
@@ -753,7 +753,8 @@ function setLang(lang){
 }
 (function(){
   try {
-    if(localStorage.getItem('m7-theme') === 'dark') setTheme('dark', true);
+    var savedTheme = localStorage.getItem('m7-theme');
+    setTheme(savedTheme === 'light' ? 'light' : 'dark', true);
     if(localStorage.getItem('m7-lang') === 'ar') setLang('ar');
   } catch(e){}
   var assessForm = document.querySelector('form[action="/"]');

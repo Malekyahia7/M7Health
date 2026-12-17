@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=7">
 </head>
 <body class="rtl-mode">
+<script>try{if(localStorage.getItem('m7-theme')!=='light')document.body.classList.add('dark-mode');}catch(e){document.body.classList.add('dark-mode');}</script>
 
 <nav class="navbar">
   <div class="navbar-inner">
@@ -134,7 +135,7 @@
 </footer>
 
 <script>
-try { if(localStorage.getItem('m7-theme') === 'dark') document.body.classList.add('dark-mode'); } catch(e){}
+try { if(localStorage.getItem('m7-theme') !== 'light') document.body.classList.add('dark-mode'); } catch(e){ document.body.classList.add('dark-mode'); }
 function escHtml(s){
   return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
