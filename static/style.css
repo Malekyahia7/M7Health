@@ -808,6 +808,45 @@ body.dark-mode .site-footer {
 body.dark-mode .footer-brand {
   color: #CBD5E1;
 }
+body.dark-mode .auth-title {
+  color: #F8FAFC;
+}
+body.dark-mode .auth-sub,
+body.dark-mode .auth-links {
+  color: #94A3B8;
+  border-top-color: #1E293B;
+}
+body.dark-mode .auth-field label {
+  color: #CBD5E1;
+}
+body.dark-mode .auth-field input {
+  background: #0B1220;
+  border-color: #2D3B55;
+  color: #F8FAFC;
+}
+body.dark-mode .auth-field input::placeholder {
+  color: #64748B;
+}
+body.dark-mode .auth-field input:focus {
+  border-color: #14B8A6;
+  box-shadow: 0 0 0 2.5px rgba(20, 184, 166, 0.18);
+}
+body.dark-mode .auth-links a {
+  color: #2DD4BF;
+}
+body.dark-mode .guest-link {
+  color: #94A3B8 !important;
+}
+body.dark-mode .alert {
+  background: rgba(239, 68, 68, 0.14);
+  color: #FCA5A5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+body.dark-mode .alert-success {
+  background: rgba(16, 185, 129, 0.14);
+  color: #6EE7B7;
+  border-color: rgba(52, 211, 153, 0.32);
+}
 
 /* === Splash Screen === */
 .splash-screen {
