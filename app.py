@@ -33,6 +33,8 @@ DB_PATH = os.path.join(BASE_DIR, "diabetes_app.db")
 CLINIC_DB_PATH = os.path.join(BASE_DIR, "clinic.db")
 DOCTOR_PIN = os.environ.get("DOCTOR_PIN", "").strip() or secrets.token_urlsafe(12)
 MAINTENANCE_BYPASS_TOKEN = os.environ.get("MAINTENANCE_BYPASS_TOKEN", "").strip()
+ADMIN_PATH = re.sub(r"[^a-zA-Z0-9_-]", "", os.environ.get("ADMIN_PATH", "").strip().strip("/")) or "admin"
+ADMIN_PREFIX = f"/{ADMIN_PATH}"
 
 
 def _load_secret_key():
@@ -213,7 +215,7 @@ def maintenance_gate():
         return None
     path = request.path or "/"
     if (
-        path.startswith(("/static/", "/m7-access/", "/admin", "/.well-known/"))
+        path.startswith(("/static/", "/m7-access/", ADMIN_PREFIX, "/.well-known/"))
         or path in ("/favicon.ico", "/sw.js", "/manifest.json")
     ):
         return None
@@ -261,7 +263,7 @@ def add_security_headers(resp):
     )
     if request.is_secure or os.environ.get("PYTHONANYWHERE_DOMAIN") or os.environ.get("FORCE_HTTPS") == "1":
         resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-    if request.path.startswith(("/doctor", "/admin", "/my-readings", "/api/")):
+    if request.path.startswith(("/doctor", ADMIN_PREFIX, "/my-readings", "/api/")):
         resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
         resp.headers["Pragma"] = "no-cache"
     _record_page_visit(resp)
@@ -342,7 +344,7 @@ def _record_page_visit(resp):
         return
     path = request.path or "/"
     if (
-        path.startswith(("/static/", "/api/", "/admin", "/.well-known/"))
+        path.startswith(("/static/", "/api/", ADMIN_PREFIX, "/.well-known/"))
         or path in ("/sw.js", "/manifest.json", "/favicon.ico", "/robots.txt")
     ):
         return
@@ -1408,7 +1410,7 @@ def update_patient_phone(patient_id):
 
 
 # ================= ADMIN PANEL =================
-@app.route("/admin", methods=["GET", "POST"])
+@app.route(ADMIN_PREFIX, methods=["GET", "POST"])
 def admin():
     error = None
     if request.method == "POST":
@@ -1601,7 +1603,7 @@ def maintenance_unlock(token):
     return resp
 
 
-@app.route("/admin/toggle_maintenance", methods=["POST"])
+@app.route(f"{ADMIN_PREFIX}/toggle_maintenance", methods=["POST"])
 @admin_required
 def admin_toggle_maintenance():
     env_forced = os.environ.get("MAINTENANCE_MODE", "").strip() == "1"
@@ -1621,7 +1623,7 @@ def admin_toggle_maintenance():
     return redirect(url_for("admin", tab="visits", msg=msg))
 
 
-@app.route("/admin/toggle_ignore_device", methods=["POST"])
+@app.route(f"{ADMIN_PREFIX}/toggle_ignore_device", methods=["POST"])
 @admin_required
 def admin_toggle_ignore_device():
     currently_ignored = _has_valid_owner_ignore_cookie()
@@ -1649,7 +1651,7 @@ def admin_toggle_ignore_device():
     return resp
 
 
-@app.route("/admin/clear_visits", methods=["POST"])
+@app.route(f"{ADMIN_PREFIX}/clear_visits", methods=["POST"])
 @admin_required
 def admin_clear_visits():
     conn = get_db()
@@ -1659,7 +1661,7 @@ def admin_clear_visits():
     return redirect(url_for("admin", tab="visits", msg="تم تصفير سجل الزيارات."))
 
 
-@app.route("/admin/ignore_ip", methods=["POST"])
+@app.route(f"{ADMIN_PREFIX}/ignore_ip", methods=["POST"])
 @admin_required
 def admin_ignore_ip():
     ip = request.form.get("ip_address", "").strip()[:45]
@@ -1675,13 +1677,13 @@ def admin_ignore_ip():
     return redirect(url_for("admin", tab="visits", msg=f"تم تجاهل وحذف زيارات {ip}."))
 
 
-@app.route("/admin/logout")
+@app.route(f"{ADMIN_PREFIX}/logout")
 def admin_logout():
     session.clear()
     return redirect(url_for("admin"))
 
 
-@app.route("/admin/add_admin", methods=["POST"])
+@app.route(f"{ADMIN_PREFIX}/add_admin", methods=["POST"])
 def admin_add():
     if session.get("admin_role") != "super":
         return redirect(url_for("admin", tab="admins", err="هذه الصلاحية للمشرف الرئيسي فقط."))
@@ -1706,7 +1708,7 @@ def admin_add():
     return redirect(url_for("admin", tab="admins", msg="تمت إضافة المشرف بنجاح."))
 
 
-@app.route("/admin/delete_admin/<int:admin_id>", methods=["POST"])
+@app.route(f"{ADMIN_PREFIX}/delete_admin/<int:admin_id>", methods=["POST"])
 def admin_delete_admin(admin_id):
     if session.get("admin_role") != "super":
         return redirect(url_for("admin", tab="admins", err="هذه الصلاحية للمشرف الرئيسي فقط."))
@@ -1720,7 +1722,7 @@ def admin_delete_admin(admin_id):
     return redirect(url_for("admin", tab="admins", msg="تم حذف المشرف."))
 
 
-@app.route("/admin/delete_user/<int:user_id>", methods=["POST"])
+@app.route(f"{ADMIN_PREFIX}/delete_user/<int:user_id>", methods=["POST"])
 @admin_required
 def admin_delete_user(user_id):
     conn = get_db()
@@ -1731,7 +1733,7 @@ def admin_delete_user(user_id):
     return redirect(url_for("admin", tab="users"))
 
 
-@app.route("/admin/delete_patient/<int:patient_id>", methods=["POST"])
+@app.route(f"{ADMIN_PREFIX}/delete_patient/<int:patient_id>", methods=["POST"])
 @admin_required
 def admin_delete_patient(patient_id):
     conn = get_clinic_db()
@@ -1741,7 +1743,7 @@ def admin_delete_patient(patient_id):
     return redirect(url_for("admin", tab="patients"))
 
 
-@app.route("/admin/export/<target>")
+@app.route(f"{ADMIN_PREFIX}/export/<target>")
 @admin_required
 def admin_export(target):
 
