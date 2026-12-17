@@ -530,13 +530,14 @@ body {
   padding: 30px;
 }
 .auth-title {
-  font-size: 1.45rem;
+  font-size: 1.5rem;
   font-weight: 700;
   color: #0F172A;
   margin-bottom: 4px;
 }
 .auth-sub {
-  font-size: 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 500;
   color: #64748B;
   margin-bottom: 18px;
 }
@@ -551,7 +552,7 @@ body {
   gap: 5px;
 }
 .auth-field label {
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: #334155;
 }
@@ -560,7 +561,8 @@ body {
   padding: 0 12px;
   border: 1px solid #D1D5DB;
   border-radius: 8px;
-  font-size: 0.95rem;
+  font-size: 0.98rem;
+  font-weight: 500;
   font-family: inherit;
   outline: none;
   transition: 0.15s;
@@ -587,7 +589,8 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
+  font-weight: 500;
   color: #64748B;
 }
 .auth-links a {
