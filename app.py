@@ -32,6 +32,7 @@ INFO_PATH = os.path.join(BASE_DIR, "model_info.json")
 DB_PATH = os.path.join(BASE_DIR, "diabetes_app.db")
 CLINIC_DB_PATH = os.path.join(BASE_DIR, "clinic.db")
 DOCTOR_PIN = os.environ.get("DOCTOR_PIN", "").strip() or secrets.token_urlsafe(12)
+MAINTENANCE_BYPASS_TOKEN = os.environ.get("MAINTENANCE_BYPASS_TOKEN", "").strip()
 
 
 def _load_secret_key():
@@ -173,6 +174,60 @@ def get_csrf_token():
 @app.context_processor
 def inject_csrf():
     return {"csrf_token": get_csrf_token}
+
+
+def _maint_bypass_serializer():
+    return URLSafeSerializer(app.secret_key, salt="m7-maint-bypass")
+
+
+def _make_maint_bypass_cookie() -> str:
+    return _maint_bypass_serializer().dumps({"bypass": True})
+
+
+def _has_valid_maint_bypass_cookie() -> bool:
+    raw = request.cookies.get("m7_maint_bypass", "")
+    if not raw:
+        return False
+    try:
+        data = _maint_bypass_serializer().loads(raw)
+        return isinstance(data, dict) and data.get("bypass") is True
+    except Exception:
+        return False
+
+
+def _is_maintenance_active() -> bool:
+    if os.environ.get("MAINTENANCE_MODE", "").strip() == "1":
+        return True
+    try:
+        conn = get_db()
+        row = conn.execute("SELECT value FROM site_settings WHERE key = 'maintenance_mode'").fetchone()
+        conn.close()
+        return bool(row and row["value"] == "1")
+    except Exception:
+        return False
+
+
+@app.before_request
+def maintenance_gate():
+    if not _is_maintenance_active():
+        return None
+    path = request.path or "/"
+    if (
+        path.startswith(("/static/", "/m7-access/", "/admin", "/.well-known/"))
+        or path in ("/favicon.ico", "/sw.js", "/manifest.json")
+    ):
+        return None
+    if session.get("admin_id") or _has_valid_maint_bypass_cookie():
+        return None
+    if path.startswith("/api/"):
+        resp = jsonify({"error": "Service temporarily unavailable for maintenance."})
+        resp.status_code = 503
+    else:
+        resp = make_response(render_template("503.html"), 503)
+    resp.headers["Retry-After"] = "300"
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+    resp.headers["Pragma"] = "no-cache"
+    return resp
 
 
 @app.before_request
@@ -494,6 +549,12 @@ def init_db():
             bucket TEXT PRIMARY KEY,
             attempts INTEGER NOT NULL,
             reset_at REAL NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS site_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
         )
     """)
     has_admin = conn.execute("SELECT COUNT(*) AS c FROM admins").fetchone()["c"]
@@ -1511,10 +1572,53 @@ def admin():
         grouped_visitors=grouped_visitors,
         recent_visits=recent_visits,
         device_ignored=_has_valid_owner_ignore_cookie(),
+        maintenance_active=_is_maintenance_active(),
         active_tab=request.args.get("tab", "visits"),
         msg=request.args.get("msg"),
         err=request.args.get("err"),
     )
+
+
+@app.route("/m7-access/<token>", methods=["GET"])
+def maintenance_unlock(token):
+    ok_rl, retry_after = _check_rate_limit("maint_unlock", 10, 300)
+    if not ok_rl:
+        return _rate_limited_response(retry_after)
+    expected = os.environ.get("MAINTENANCE_BYPASS_TOKEN", "").strip() or MAINTENANCE_BYPASS_TOKEN
+    if not expected or not hmac.compare_digest(str(token), str(expected)):
+        _audit_event("MAINT_UNLOCK_FAILED")
+        abort(404)
+    _audit_event("MAINT_UNLOCK_SUCCESS")
+    resp = make_response(redirect(url_for("index")))
+    resp.set_cookie(
+        "m7_maint_bypass",
+        _make_maint_bypass_cookie(),
+        max_age=86400 * 7,
+        httponly=True,
+        samesite="Lax",
+        secure=request.is_secure or bool(os.environ.get("PYTHONANYWHERE_DOMAIN") or os.environ.get("FORCE_HTTPS") == "1"),
+    )
+    return resp
+
+
+@app.route("/admin/toggle_maintenance", methods=["POST"])
+@admin_required
+def admin_toggle_maintenance():
+    env_forced = os.environ.get("MAINTENANCE_MODE", "").strip() == "1"
+    if env_forced:
+        return redirect(url_for("admin", tab="visits", err="وضع الصيانة مفعّل عبر متغير البيئة MAINTENANCE_MODE في السيرفر."))
+    conn = get_db()
+    row = conn.execute("SELECT value FROM site_settings WHERE key = 'maintenance_mode'").fetchone()
+    new_val = "0" if (row and row["value"] == "1") else "1"
+    conn.execute(
+        "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('maintenance_mode', ?)",
+        (new_val,),
+    )
+    conn.commit()
+    conn.close()
+    _audit_event("MAINTENANCE_TOGGLE", f"active={new_val}")
+    msg = "تم تفعيل وضع الصيانة (503) للزوار." if new_val == "1" else "تم إيقاف وضع الصيانة وعودة الموقع للعمل."
+    return redirect(url_for("admin", tab="visits", msg=msg))
 
 
 @app.route("/admin/toggle_ignore_device", methods=["POST"])

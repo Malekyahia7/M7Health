@@ -125,6 +125,12 @@
           {% endif %}
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <form action="{{ url_for('admin_toggle_maintenance') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="atab {% if maintenance_active %}active{% endif %}">
+              {{ '🔧 إيقاف وضع الصيانة (503)' if maintenance_active else '🔧 تفعيل وضع الصيانة (503)' }}
+            </button>
+          </form>
           <form action="{{ url_for('admin_toggle_ignore_device') }}" method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="atab {% if device_ignored %}active{% endif %}">
