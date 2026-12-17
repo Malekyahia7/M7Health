@@ -510,7 +510,8 @@ body.dark-mode .wa-field input { background: #131C31; border-color: #2D3B55; col
 }
 .team-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 320px));
+  justify-content: start;
   gap: 12px;
 }
 .team-card {
@@ -553,7 +554,7 @@ body.dark-mode .team-card { background: #131C31; border-color: #24324B; }
 body.dark-mode .team-lead { border-top-color: #14B8A6; }
 body.dark-mode .team-role-badge { background: rgba(13,148,136,0.16); color: #5EEAD4; border-color: rgba(20,184,166,0.35); }
 @media (max-width: 960px) {
-  .team-grid { grid-template-columns: repeat(2, 1fr); }
+  .team-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 300px)); }
 }
 @media (max-width: 560px) {
   .team-grid { grid-template-columns: 1fr; }
