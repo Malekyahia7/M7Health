@@ -670,7 +670,10 @@ function renderTrendChart() {
   var ordered = currentHomeReadings.slice().reverse();
   var labels = ordered.map(function(r) { return r.recorded_at.slice(5, 16); });
   var values = ordered.map(function(r) { return r.glucose_value; });
-  var pointColors = values.map(function(v) { return (v < 70 || v > 99) ? pal.riskHigh : pal.accent; });
+  var pointColors = ordered.map(function(r) {
+    var maxNorm = r.reading_type === 'صائم' ? 99 : 139;
+    return (r.glucose_value < 70 || r.glucose_value > maxNorm) ? pal.riskHigh : pal.accent;
+  });
   var thresholdLine = values.map(function() { return 180; });
 
   trendChart = new Chart(document.getElementById('d-trend-chart'), {

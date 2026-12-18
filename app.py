@@ -344,7 +344,7 @@ def _record_page_visit(resp):
         return
     path = request.path or "/"
     if (
-        path.startswith(("/static/", "/api/", ADMIN_PREFIX, "/.well-known/"))
+        path.startswith(("/static/", "/api/", ADMIN_PREFIX, "/.well-known/", "/m7-access/"))
         or path in ("/sw.js", "/manifest.json", "/favicon.ico", "/robots.txt")
     ):
         return
