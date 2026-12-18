@@ -55,6 +55,12 @@
     <div class="navbar-brand">
       <img src="/static/icons/logo-emblem.png" alt="M7Health" class="nav-emblem">
       <span class="navbar-title" data-i18n="brandTitle">Diabetes Risk Predictor</span>
+      <!-- TEMP_DEMO_PRESETS -->
+      <span style="display:inline-flex;gap:3px;margin-inline-start:6px;opacity:0.22;transition:opacity .15s;" onmouseenter="this.style.opacity='0.9'" onmouseleave="this.style.opacity='0.22'">
+        <button type="button" onclick="fillDemoCase('normal')" title="Demo: Normal Case" style="width:16px;height:16px;padding:0;border-radius:4px;border:1px solid #10B981;background:transparent;color:#10B981;font-size:9px;font-weight:700;line-height:1;cursor:pointer;">N</button>
+        <button type="button" onclick="fillDemoCase('high')" title="Demo: High Risk Case" style="width:16px;height:16px;padding:0;border-radius:4px;border:1px solid #EF4444;background:transparent;color:#EF4444;font-size:9px;font-weight:700;line-height:1;cursor:pointer;">H</button>
+      </span>
+      <!-- /TEMP_DEMO_PRESETS -->
     </div>
     <div class="navbar-links nav-segmented">
       <a href="#assessment" class="nav-link {% if active_tab != 'history' %}active{% endif %}" onclick="event.preventDefault();switchTab('assessment',this)" data-i18n="navAssessment">Assessment</a>
@@ -1093,5 +1099,23 @@ updateSimulator();
     <span data-i18n="navClinic">Clinic Triage</span>
   </a>
 </nav>
+<!-- TEMP_DEMO_PRESETS -->
+<script>
+function fillDemoCase(mode){
+  var presets = {
+    normal: { Pregnancies: 0, Glucose: 85, BloodPressure: 72, Insulin: 75, BMI: 22.5, Age: 24, SkinThickness: '', DiabetesPedigreeFunction: '' },
+    high:   { Pregnancies: 5, Glucose: 190, BloodPressure: 92, Insulin: 210, BMI: 38.0, Age: 56, SkinThickness: '', DiabetesPedigreeFunction: '' }
+  };
+  var data = presets[mode];
+  if (!data) return;
+  var assessNav = document.querySelector('.nav-link[href="#assessment"]');
+  if (typeof switchTab === 'function' && assessNav) switchTab('assessment', assessNav);
+  Object.keys(data).forEach(function(k){
+    var el = document.getElementById(k);
+    if (el) el.value = data[k];
+  });
+}
+</script>
+<!-- /TEMP_DEMO_PRESETS -->
 </body>
 </html>
