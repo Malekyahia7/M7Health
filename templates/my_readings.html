@@ -1,6 +1,14 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
+<script>
+(function(){
+  var l = 'en';
+  try { if (localStorage.getItem('m7-lang') === 'ar') l = 'ar'; } catch(e){}
+  document.documentElement.lang = l;
+  document.documentElement.dir = (l === 'ar') ? 'rtl' : 'ltr';
+})();
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0F172A">
@@ -13,14 +21,14 @@
 <link rel="shortcut icon" type="image/png" href="/static/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>قياسات السكر المنزلية - M7Health</title>
+<title>Home Glucose Readings - M7Health</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=12">
 <link rel="stylesheet" href="{{ url_for('static', filename='mobile-app.css') }}?v=7">
 </head>
-<body class="rtl-mode">
-<script>try{if(localStorage.getItem('m7-theme')!=='light')document.body.classList.add('dark-mode');}catch(e){document.body.classList.add('dark-mode');}</script>
+<body>
+<script>try{if(localStorage.getItem('m7-theme')!=='light')document.body.classList.add('dark-mode');if(localStorage.getItem('m7-lang')==='ar')document.body.classList.add('rtl-mode');}catch(e){document.body.classList.add('dark-mode');}</script>
 
 <nav class="navbar">
   <div class="navbar-inner">
@@ -29,20 +37,20 @@
       <span class="navbar-title">M7Health</span>
     </a>
     <div class="navbar-links">
-      <a href="{{ url_for('index') }}" class="nav-link">التقييم الطبي</a>
-      <a href="{{ url_for('my_readings') }}" class="nav-link active">قياسات السكر المنزلية</a>
+      <a href="{{ url_for('index') }}" class="nav-link" data-i18n="navAssess">Risk Assessment</a>
+      <a href="{{ url_for('my_readings') }}" class="nav-link active" data-i18n="navReadings">Home Readings</a>
     </div>
     <div class="navbar-auth">
       <span class="user-badge">{{ session['username'] }}</span>
-      <a href="{{ url_for('logout') }}" class="nav-auth-btn">خروج</a>
+      <a href="{{ url_for('logout') }}" class="nav-auth-btn" data-i18n="navLogout">Logout</a>
     </div>
   </div>
 </nav>
 
 <main class="container" style="max-width:760px;margin:24px auto;padding:0 16px;">
   <div class="card" style="margin-bottom:20px;">
-    <h1 class="form-title" style="margin-bottom:4px;">قياسات السكر المنزلية</h1>
-    <p class="card-sub" style="margin-bottom:16px;">سجل قراءاتك اليومية لمتابعتها مع الطبيب.</p>
+    <h1 class="form-title" style="margin-bottom:4px;" data-i18n="pageTitle">Home Glucose Readings</h1>
+    <p class="card-sub" style="margin-bottom:16px;" data-i18n="pageSub">Log your daily readings to share with your doctor.</p>
 
     <div id="log-msg" class="alert-success" style="display:none;"></div>
     <div id="log-err" class="alert" style="display:none;"></div>
@@ -51,61 +59,61 @@
     <form id="home-log-form" onsubmit="event.preventDefault();saveReading();">
       <div class="fields-grid">
         <div class="field">
-          <span class="field-label">قياس السكر (mg/dL)</span>
+          <span class="field-label" data-i18n="lblGlucose">Glucose Reading (mg/dL)</span>
           <div class="field-input-row">
             <input type="number" id="glucose_value" min="20" max="600" step="0.1" inputmode="decimal" enterkeyhint="next" placeholder="110" required>
             <span class="field-unit">mg/dL</span>
           </div>
         </div>
         <div class="field">
-          <span class="field-label">نوع القياس</span>
+          <span class="field-label" data-i18n="lblType">Reading Type</span>
           <div class="field-input-row">
             <select id="reading_type" style="width:100%;height:100%;border:none;outline:none;padding:0 10px;background:transparent;font-family:inherit;color:inherit;font-size:0.95rem;">
-              <option value="صائم">صائم</option>
-              <option value="فاطر">فاطر</option>
-              <option value="عشوائي">عشوائي</option>
+              <option value="صائم" data-i18n="optFasting">Fasting</option>
+              <option value="فاطر" data-i18n="optPost">Post-Meal</option>
+              <option value="عشوائي" data-i18n="optRandom">Random</option>
             </select>
           </div>
         </div>
         <div class="field">
-          <span class="field-label">ملاحظات (اختياري)</span>
+          <span class="field-label" data-i18n="lblNotes">Notes (Optional)</span>
           <div class="field-input-row">
-            <input type="text" id="notes" placeholder="مثال: بعد الإفطار بساعتين">
+            <input type="text" id="notes" placeholder="e.g. 2 hours after breakfast" data-i18n-ph="phNotes">
           </div>
         </div>
         <div class="field">
-          <span class="field-label">رقم الملف بالعيادة (اختياري)</span>
+          <span class="field-label" data-i18n="lblCode">Clinic File No. (Optional)</span>
           <div class="field-input-row">
-            <input type="number" id="patient_code" value="{{ linked_code }}" inputmode="numeric" enterkeyhint="done" placeholder="مثال: 1200" min="1">
+            <input type="number" id="patient_code" value="{{ linked_code }}" inputmode="numeric" enterkeyhint="done" placeholder="e.g. 1200" data-i18n-ph="phCode" min="1">
           </div>
         </div>
       </div>
-      <button type="submit" class="btn-analyze">حفظ القراءة</button>
+      <button type="submit" class="btn-analyze" data-i18n="btnSave">Save Reading</button>
     </form>
   </div>
 
   <div class="card">
-    <h2 class="insights-title" style="margin-bottom:12px;">آخر القراءات المسجلة</h2>
+    <h2 class="insights-title" style="margin-bottom:12px;" data-i18n="recentTitle">Recent Readings</h2>
     <div class="history-table-wrap">
       <table class="history-table mobile-card-table">
         <thead>
           <tr>
-            <th>التاريخ والوقت</th>
-            <th>النوع</th>
-            <th>القراءة</th>
-            <th>ملاحظات</th>
+            <th data-i18n="thDate">Date &amp; Time</th>
+            <th data-i18n="thType">Type</th>
+            <th data-i18n="thReading">Reading</th>
+            <th data-i18n="thNotes">Notes</th>
           </tr>
         </thead>
         <tbody id="readings-body">
           {% for r in readings %}
           <tr>
-            <td data-label="التاريخ والوقت"><span class="ltr-num">{{ r['recorded_at'] }}</span></td>
-            <td data-label="النوع">{{ r['reading_type'] }}</td>
-            <td data-label="القراءة"><strong class="ltr-num">{{ r['glucose_value'] }} mg/dL</strong>{% if r['status'] %}<span class="glucose-pill glucose-pill--{{ r['status']['level'] }}">{{ r['status']['badge'] }}</span>{% endif %}</td>
-            <td data-label="ملاحظات">{{ r['notes'] or '-' }}</td>
+            <td data-label="Date &amp; Time"><span class="ltr-num">{{ r['recorded_at'] }}</span></td>
+            <td data-label="Type" class="m7-rtype" data-val="{{ r['reading_type'] }}">{{ r['reading_type'] }}</td>
+            <td data-label="Reading"><strong class="ltr-num">{{ r['glucose_value'] }} mg/dL</strong>{% if r['status'] %}<span class="glucose-pill glucose-pill--{{ r['status']['level'] }} m7-gbadge" data-val="{{ r['status']['badge'] }}">{{ r['status']['badge'] }}</span>{% endif %}</td>
+            <td data-label="Notes">{{ r['notes'] or '-' }}</td>
           </tr>
           {% else %}
-          <tr id="empty-row"><td colspan="4" style="text-align:center;color:#64748B;">لا توجد قراءات مسجلة بعد.</td></tr>
+          <tr id="empty-row"><td colspan="4" style="text-align:center;color:#64748B;" data-i18n="emptyRow">No readings recorded yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -136,6 +144,27 @@
 
 <script>
 try { if(localStorage.getItem('m7-theme') !== 'light') document.body.classList.add('dark-mode'); } catch(e){ document.body.classList.add('dark-mode'); }
+var _m7Lang = (document.documentElement.lang === 'ar') ? 'ar' : 'en';
+var _isAr = (_m7Lang === 'ar');
+function readingTypeLabel(rt){
+  if (_isAr) return rt;
+  if (rt === 'صائم') return 'Fasting';
+  if (rt === 'فاطر') return 'Post-Meal';
+  if (rt === 'عشوائي') return 'Random';
+  return rt;
+}
+function glucoseBadgeLabel(b){
+  if (_isAr) return b;
+  var m = {
+    'طبيعي': 'Normal',
+    'مرتفع': 'Elevated',
+    'هبوط حاد': 'Low',
+    'هبوط حرج جدًا': 'Critical Low',
+    'ارتفاع حاد': 'High',
+    'ارتفاع حرج جدًا': 'Critical High'
+  };
+  return m[b] || b;
+}
 function escHtml(s){
   return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
@@ -201,7 +230,7 @@ function saveReading(){
   .then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
   .then(function(res){
     if(!res.ok){
-      var errMsg = res.data.error || 'حدث خطأ أثناء الحفظ.';
+      var errMsg = res.data.error || (_isAr ? 'حدث خطأ أثناء الحفظ.' : 'Error saving reading.');
       err.textContent = errMsg;
       err.style.display = 'block';
       showToast(errMsg, true);
@@ -212,21 +241,26 @@ function saveReading(){
       crit.style.display = 'block';
       showToast(res.data.alert.title, true);
     } else {
-      msg.textContent = 'تم حفظ القراءة بنجاح.';
+      var okMsg = _isAr ? 'تم حفظ القراءة بنجاح.' : 'Reading saved successfully.';
+      msg.textContent = okMsg;
       msg.style.display = 'block';
-      showToast('تم حفظ القراءة بنجاح.', false);
+      showToast(okMsg, false);
     }
     document.getElementById('glucose_value').value = '';
     document.getElementById('notes').value = '';
 
     var tbody = document.getElementById('readings-body');
+    var lblDate = _isAr ? 'التاريخ والوقت' : 'Date & Time';
+    var lblType = _isAr ? 'النوع' : 'Type';
+    var lblRead = _isAr ? 'القراءة' : 'Reading';
+    var lblNotes = _isAr ? 'ملاحظات' : 'Notes';
     tbody.innerHTML = res.data.readings.map(function(r){
-      var pill = r.status ? '<span class="glucose-pill glucose-pill--' + escHtml(r.status.level) + '">' + escHtml(r.status.badge) + '</span>' : '';
-      return '<tr><td data-label="التاريخ والوقت"><span class="ltr-num">' + escHtml(r.recorded_at) + '</span></td><td data-label="النوع">' + escHtml(r.reading_type) + '</td><td data-label="القراءة"><strong class="ltr-num">' + escHtml(r.glucose_value) + ' mg/dL</strong>' + pill + '</td><td data-label="ملاحظات">' + escHtml(r.notes || '-') + '</td></tr>';
+      var pill = r.status ? '<span class="glucose-pill glucose-pill--' + escHtml(r.status.level) + '">' + escHtml(glucoseBadgeLabel(r.status.badge)) + '</span>' : '';
+      return '<tr><td data-label="' + lblDate + '"><span class="ltr-num">' + escHtml(r.recorded_at) + '</span></td><td data-label="' + lblType + '">' + escHtml(readingTypeLabel(r.reading_type)) + '</td><td data-label="' + lblRead + '"><strong class="ltr-num">' + escHtml(r.glucose_value) + ' mg/dL</strong>' + pill + '</td><td data-label="' + lblNotes + '">' + escHtml(r.notes || '-') + '</td></tr>';
     }).join('');
   })
   .catch(function(){
-    err.textContent = 'تعذر الاتصال بالخادم.';
+    err.textContent = _isAr ? 'تعذر الاتصال بالخادم.' : 'Unable to reach server.';
     err.style.display = 'block';
   });
 }
@@ -235,16 +269,99 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catc
 <nav class="bottom-nav" aria-label="Mobile Navigation">
   <a href="{{ url_for('index') }}" class="bottom-nav-item">
     <span class="bottom-nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6M12 9v6"/><rect x="3" y="4" width="18" height="16" rx="3"/></svg></span>
-    <span>التقييم الطبي</span>
+    <span data-i18n="bnavAssess">Assessment</span>
   </a>
   <a href="{{ url_for('my_readings') }}" class="bottom-nav-item active">
     <span class="bottom-nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3s-6 7-6 11a6 6 0 1012 0C18 10 12 3 12 3z"/></svg></span>
-    <span>قياسات السكر</span>
+    <span data-i18n="bnavReadings">Glucose</span>
   </a>
   <a href="{{ url_for('checkin') }}" class="bottom-nav-item">
     <span class="bottom-nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span>
-    <span>نظام العيادة</span>
+    <span data-i18n="bnavClinic">Clinic</span>
   </a>
 </nav>
+<script>
+(function(){
+  var I18N = {
+    en: {
+      title: 'Home Glucose Readings - M7Health',
+      navAssess: 'Risk Assessment',
+      navReadings: 'Home Readings',
+      navLogout: 'Logout',
+      pageTitle: 'Home Glucose Readings',
+      pageSub: 'Log your daily readings to share with your doctor.',
+      lblGlucose: 'Glucose Reading (mg/dL)',
+      lblType: 'Reading Type',
+      optFasting: 'Fasting',
+      optPost: 'Post-Meal',
+      optRandom: 'Random',
+      lblNotes: 'Notes (Optional)',
+      phNotes: 'e.g. 2 hours after breakfast',
+      lblCode: 'Clinic File No. (Optional)',
+      phCode: 'e.g. 1200',
+      btnSave: 'Save Reading',
+      recentTitle: 'Recent Readings',
+      thDate: 'Date & Time',
+      thType: 'Type',
+      thReading: 'Reading',
+      thNotes: 'Notes',
+      emptyRow: 'No readings recorded yet.',
+      bnavAssess: 'Assessment',
+      bnavReadings: 'Glucose',
+      bnavClinic: 'Clinic'
+    },
+    ar: {
+      title: 'قياسات السكر المنزلية - M7Health',
+      navAssess: 'التقييم الطبي',
+      navReadings: 'قياسات السكر المنزلية',
+      navLogout: 'خروج',
+      pageTitle: 'قياسات السكر المنزلية',
+      pageSub: 'سجل قراءاتك اليومية لمتابعتها مع الطبيب.',
+      lblGlucose: 'قياس السكر (mg/dL)',
+      lblType: 'نوع القياس',
+      optFasting: 'صائم',
+      optPost: 'فاطر',
+      optRandom: 'عشوائي',
+      lblNotes: 'ملاحظات (اختياري)',
+      phNotes: 'مثال: بعد الإفطار بساعتين',
+      lblCode: 'رقم الملف بالعيادة (اختياري)',
+      phCode: 'مثال: 1200',
+      btnSave: 'حفظ القراءة',
+      recentTitle: 'آخر القراءات المسجلة',
+      thDate: 'التاريخ والوقت',
+      thType: 'النوع',
+      thReading: 'القراءة',
+      thNotes: 'ملاحظات',
+      emptyRow: 'لا توجد قراءات مسجلة بعد.',
+      bnavAssess: 'التقييم الطبي',
+      bnavReadings: 'قياسات السكر',
+      bnavClinic: 'نظام العيادة'
+    }
+  };
+  var d = I18N[_m7Lang];
+  document.title = d.title;
+  document.querySelectorAll('[data-i18n]').forEach(function(el){
+    var k = el.getAttribute('data-i18n');
+    if (d[k]) el.textContent = d[k];
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(function(el){
+    var k = el.getAttribute('data-i18n-ph');
+    if (d[k]) el.placeholder = d[k];
+  });
+  document.querySelectorAll('.m7-rtype').forEach(function(el){
+    el.textContent = readingTypeLabel(el.getAttribute('data-val'));
+  });
+  document.querySelectorAll('.m7-gbadge').forEach(function(el){
+    el.textContent = glucoseBadgeLabel(el.getAttribute('data-val'));
+  });
+  if (_isAr) {
+    document.querySelectorAll('#readings-body td[data-label]').forEach(function(td){
+      var map = {'Date & Time': 'التاريخ والوقت', 'Type': 'النوع', 'Reading': 'القراءة', 'Notes': 'ملاحظات'};
+      var lbl = td.getAttribute('data-label');
+      if (map[lbl]) td.setAttribute('data-label', map[lbl]);
+    });
+  }
+})();
+</script>
 </body>
 </html>

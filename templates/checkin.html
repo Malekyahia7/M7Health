@@ -1,6 +1,14 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
+<script>
+(function(){
+  var l = 'en';
+  try { if (localStorage.getItem('m7-lang') === 'ar') l = 'ar'; } catch(e){}
+  document.documentElement.lang = l;
+  document.documentElement.dir = (l === 'ar') ? 'rtl' : 'ltr';
+})();
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0F172A">
@@ -13,7 +21,7 @@
 <link rel="shortcut icon" type="image/png" href="/static/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>M7Health Smart Clinic Triage - استقبال المرضى</title>
+<title>M7Health Smart Clinic Triage - Patient Check-In</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='clinic.css') }}?v=9">
@@ -21,7 +29,7 @@
 </head>
 <body>
 
-<div id="splash-screen" class="splash-screen no-print" dir="rtl">
+<div id="splash-screen" class="splash-screen no-print">
   <div class="splash-content">
     <div class="splash-ecg-wrap" dir="ltr">
       <svg class="splash-ecg-svg" viewBox="0 0 280 70" fill="none">
@@ -29,8 +37,8 @@
       </svg>
     </div>
     <div class="splash-brand">M7Health</div>
-    <div class="splash-slogan">صحتك أولويتنا</div>
-    <div class="splash-note">ملحوظة: هذا نموذج تجريبي للأغراض التعليمية والبحثية فقط، ولا يُغني عن الاستشارة الطبية المتخصصة.</div>
+    <div class="splash-slogan" data-i18n="splashSlogan">Your Health First</div>
+    <div class="splash-note" data-i18n="splashNote">Note: This is an experimental model for educational and research purposes only, and is not a substitute for professional medical advice.</div>
   </div>
 </div>
 <script>
@@ -56,9 +64,9 @@
       <span class="navbar-title">M7Health Smart Clinic Triage</span>
     </a>
     <div class="navbar-links">
-      <a href="{{ url_for('index') }}" class="nav-link">النظام الرئيسي</a>
-      <a href="{{ url_for('checkin') }}" class="nav-link active">تسجيل الاستقبال</a>
-      <a href="{{ url_for('doctor') }}" class="nav-link">لوحة الطبيب</a>
+      <a href="{{ url_for('index') }}" class="nav-link" data-i18n="navMain">Main System</a>
+      <a href="{{ url_for('checkin') }}" class="nav-link active" data-i18n="navCheckin">Patient Check-In</a>
+      <a href="{{ url_for('doctor') }}" class="nav-link" data-i18n="navDoctor">Doctor Dashboard</a>
     </div>
   </div>
 </nav>
@@ -67,31 +75,31 @@
   {% if confirmation %}
   <div class="card confirm-card">
     <div class="confirm-icon">✓</div>
-    <h2>تم تسجيل المريض في طابور الفرز بنجاح</h2>
+    <h2 data-i18n="confirmTitle">Patient added to triage queue</h2>
     <p class="confirm-name">{{ confirmation.name }}</p>
     <div class="queue-box">
-      <span class="queue-lbl">رقم الدور</span>
+      <span class="queue-lbl" data-i18n="queueLbl">Queue Number</span>
       <span class="queue-num">#{{ confirmation.queue_number }}</span>
     </div>
     <div class="confirm-meta">
-      <span class="score-pill">رقم الملف: <strong>#{{ confirmation.patient_code }}</strong></span>
-      <span class="prio-badge prio-{{ confirmation.priority|lower }}">
-        {% if confirmation.priority == 'High' %}أولوية قصوى (High)
-        {% elif confirmation.priority == 'Moderate' %}أولوية متوسطة (Moderate)
-        {% else %}أولوية منخفضة (Low){% endif %}
+      <span class="score-pill"><span data-i18n="fileLbl">File No:</span> <strong>#{{ confirmation.patient_code }}</strong></span>
+      <span class="prio-badge prio-{{ confirmation.priority|lower }}" data-prio="{{ confirmation.priority }}">
+        {% if confirmation.priority == 'High' %}High Priority
+        {% elif confirmation.priority == 'Moderate' %}Moderate Priority
+        {% else %}Low Priority{% endif %}
       </span>
-      <span class="score-pill">نسبة الخطورة: <strong>{{ confirmation.risk_score }}%</strong></span>
+      <span class="score-pill"><span data-i18n="riskLbl">Risk Score:</span> <strong>{{ confirmation.risk_score }}%</strong></span>
       <span class="score-pill">BMI: <strong>{{ confirmation.bmi }}</strong></span>
     </div>
-    <a href="{{ url_for('checkin') }}" class="btn-primary" style="margin-top:18px;">تسجيل مريض جديد</a>
+    <a href="{{ url_for('checkin') }}" class="btn-primary" style="margin-top:18px;" data-i18n="newPatientBtn">Register New Patient</a>
   </div>
   {% endif %}
 
   <div class="card">
     <div class="card-head">
       <div>
-        <h1>نموذج تسجيل وفرز المريض</h1>
-        <p class="sub">أدخل البيانات الأساسية والقياسات الحيوية لحساب الأولوية الطبية تلقائياً.</p>
+        <h1 data-i18n="formTitle">Patient Check-In &amp; Triage</h1>
+        <p class="sub" data-i18n="formSub">Enter patient details and vitals to automatically calculate triage priority.</p>
       </div>
     </div>
 
@@ -103,49 +111,49 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-grid">
         <div class="field">
-          <label for="name">اسم المريض</label>
-          <input type="text" id="name" name="name" placeholder="الاسم الكامل" required>
+          <label for="name" data-i18n="lblName">Patient Name</label>
+          <input type="text" id="name" name="name" placeholder="Full name" data-i18n-ph="phName" required>
         </div>
         <div class="field">
-          <label for="phone">رقم الهاتف</label>
+          <label for="phone" data-i18n="lblPhone">Phone Number</label>
           <input type="text" id="phone" name="phone" placeholder="01xxxxxxxxx" required>
         </div>
         <div class="field">
-          <label for="Age">العمر (سنة)</label>
+          <label for="Age" data-i18n="lblAge">Age (years)</label>
           <input inputmode="decimal" type="number" id="Age" name="Age" min="1" max="120" step="1" required>
         </div>
         <div class="field">
-          <label for="Pregnancies">عدد مرات الحمل (0 للذكور)</label>
+          <label for="Pregnancies" data-i18n="lblPreg">Pregnancies (0 for male)</label>
           <input inputmode="decimal" type="number" id="Pregnancies" name="Pregnancies" min="0" max="20" step="1" value="0" required>
         </div>
         <div class="field">
-          <label for="Glucose">سكر الدم (mg/dL)</label>
+          <label for="Glucose" data-i18n="lblGlucose">Blood Glucose (mg/dL)</label>
           <input inputmode="decimal" type="number" id="Glucose" name="Glucose" min="0" max="500" step="1" required>
         </div>
         <div class="field">
-          <label for="BloodPressure">ضغط الدم (mmHg)</label>
+          <label for="BloodPressure" data-i18n="lblBP">Blood Pressure (mmHg)</label>
           <input inputmode="decimal" type="number" id="BloodPressure" name="BloodPressure" min="0" max="200" step="1" required>
         </div>
         <div class="field">
-          <label for="Insulin">الإنسولين (اختياري - µU/mL)</label>
-          <input inputmode="decimal" type="number" id="Insulin" name="Insulin" min="0" max="900" step="1" placeholder="اختياري">
+          <label for="Insulin" data-i18n="lblInsulin">Insulin (Optional - µU/mL)</label>
+          <input inputmode="decimal" type="number" id="Insulin" name="Insulin" min="0" max="900" step="1" placeholder="Optional" data-i18n-ph="phOpt">
         </div>
         <div class="field">
-          <label for="BMI">مؤشر كتلة الجسم (BMI)</label>
-          <input inputmode="decimal" type="number" id="BMI" name="BMI" min="0" max="70" step="0.1" placeholder="يحسب تلقائياً أو أدخله" required>
+          <label for="BMI" data-i18n="lblBMI">Body Mass Index (BMI)</label>
+          <input inputmode="decimal" type="number" id="BMI" name="BMI" min="0" max="70" step="0.1" placeholder="Auto-calculated or enter manually" data-i18n-ph="phBMI" required>
         </div>
       </div>
 
       <div class="bmi-box">
-        <span class="bmi-title">حاسبة BMI السريعة (اختياري):</span>
+        <span class="bmi-title" data-i18n="bmiTitle">Quick BMI Calculator (Optional):</span>
         <div class="bmi-inputs">
-          <input inputmode="decimal" type="number" id="weight" name="weight" placeholder="الوزن (كجم)" step="0.1" oninput="liveBMI()">
-          <input inputmode="decimal" type="number" id="height" name="height" placeholder="الطول (سم)" step="0.1" oninput="liveBMI()">
+          <input inputmode="decimal" type="number" id="weight" name="weight" placeholder="Weight (kg)" data-i18n-ph="phWeight" step="0.1" oninput="liveBMI()">
+          <input inputmode="decimal" type="number" id="height" name="height" placeholder="Height (cm)" data-i18n-ph="phHeight" step="0.1" oninput="liveBMI()">
           <span id="bmi-preview" class="bmi-preview"></span>
         </div>
       </div>
 
-      <button type="submit" class="btn-primary">تسجيل وحساب الأولوية</button>
+      <button type="submit" class="btn-primary" data-i18n="submitBtn">Check In &amp; Calculate Priority</button>
     </form>
   </div>
 </main>
@@ -176,6 +184,92 @@ try { if(localStorage.getItem('m7-theme') !== 'light') document.body.classList.a
 </script>
 
 <script>
+(function(){
+  var lang = 'en';
+  try { if (localStorage.getItem('m7-lang') === 'ar') lang = 'ar'; } catch(e){}
+  var I18N = {
+    en: {
+      title: 'M7Health Smart Clinic Triage - Patient Check-In',
+      splashSlogan: 'Your Health First',
+      splashNote: 'Note: This is an experimental model for educational and research purposes only, and is not a substitute for professional medical advice.',
+      navMain: 'Main System',
+      navCheckin: 'Patient Check-In',
+      navDoctor: 'Doctor Dashboard',
+      confirmTitle: 'Patient added to triage queue',
+      queueLbl: 'Queue Number',
+      fileLbl: 'File No:',
+      riskLbl: 'Risk Score:',
+      newPatientBtn: 'Register New Patient',
+      formTitle: 'Patient Check-In & Triage',
+      formSub: 'Enter patient details and vitals to automatically calculate triage priority.',
+      lblName: 'Patient Name',
+      phName: 'Full name',
+      lblPhone: 'Phone Number',
+      lblAge: 'Age (years)',
+      lblPreg: 'Pregnancies (0 for male)',
+      lblGlucose: 'Blood Glucose (mg/dL)',
+      lblBP: 'Blood Pressure (mmHg)',
+      lblInsulin: 'Insulin (Optional - µU/mL)',
+      phOpt: 'Optional',
+      lblBMI: 'Body Mass Index (BMI)',
+      phBMI: 'Auto-calculated or enter manually',
+      bmiTitle: 'Quick BMI Calculator (Optional):',
+      phWeight: 'Weight (kg)',
+      phHeight: 'Height (cm)',
+      submitBtn: 'Check In & Calculate Priority',
+      prioHigh: 'High Priority',
+      prioModerate: 'Moderate Priority',
+      prioLow: 'Low Priority'
+    },
+    ar: {
+      title: 'M7Health Smart Clinic Triage - استقبال المرضى',
+      splashSlogan: 'صحتك أولويتنا',
+      splashNote: 'ملحوظة: هذا نموذج تجريبي للأغراض التعليمية والبحثية فقط، ولا يُغني عن الاستشارة الطبية المتخصصة.',
+      navMain: 'النظام الرئيسي',
+      navCheckin: 'تسجيل الاستقبال',
+      navDoctor: 'لوحة الطبيب',
+      confirmTitle: 'تم تسجيل المريض في طابور الفرز بنجاح',
+      queueLbl: 'رقم الدور',
+      fileLbl: 'رقم الملف:',
+      riskLbl: 'نسبة الخطورة:',
+      newPatientBtn: 'تسجيل مريض جديد',
+      formTitle: 'نموذج تسجيل وفرز المريض',
+      formSub: 'أدخل البيانات الأساسية والقياسات الحيوية لحساب الأولوية الطبية تلقائياً.',
+      lblName: 'اسم المريض',
+      phName: 'الاسم الكامل',
+      lblPhone: 'رقم الهاتف',
+      lblAge: 'العمر (سنة)',
+      lblPreg: 'عدد مرات الحمل (0 للذكور)',
+      lblGlucose: 'سكر الدم (mg/dL)',
+      lblBP: 'ضغط الدم (mmHg)',
+      lblInsulin: 'الإنسولين (اختياري - µU/mL)',
+      phOpt: 'اختياري',
+      lblBMI: 'مؤشر كتلة الجسم (BMI)',
+      phBMI: 'يحسب تلقائياً أو أدخله',
+      bmiTitle: 'حاسبة BMI السريعة (اختياري):',
+      phWeight: 'الوزن (كجم)',
+      phHeight: 'الطول (سم)',
+      submitBtn: 'تسجيل وحساب الأولوية',
+      prioHigh: 'أولوية قصوى (High)',
+      prioModerate: 'أولوية متوسطة (Moderate)',
+      prioLow: 'أولوية منخفضة (Low)'
+    }
+  };
+  var d = I18N[lang];
+  document.title = d.title;
+  document.querySelectorAll('[data-i18n]').forEach(function(el){
+    var k = el.getAttribute('data-i18n');
+    if (d[k]) el.textContent = d[k];
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(function(el){
+    var k = el.getAttribute('data-i18n-ph');
+    if (d[k]) el.placeholder = d[k];
+  });
+  document.querySelectorAll('[data-prio]').forEach(function(el){
+    var p = el.getAttribute('data-prio');
+    el.textContent = d['prio' + p] || p;
+  });
+})();
 function liveBMI() {
   var w = parseFloat(document.getElementById('weight').value);
   var h = parseFloat(document.getElementById('height').value) / 100;
